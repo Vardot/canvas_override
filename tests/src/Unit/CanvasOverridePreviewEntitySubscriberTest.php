@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\canvas_override\Unit;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\canvas_override\EventSubscriber\CanvasOverridePreviewEntitySubscriber;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
@@ -37,6 +38,7 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *
  * @coversDefaultClass \Drupal\canvas_override\EventSubscriber\CanvasOverridePreviewEntitySubscriber
  */
+#[Group('canvas_override')]
 class CanvasOverridePreviewEntitySubscriberTest extends UnitTestCase {
 
   /**
