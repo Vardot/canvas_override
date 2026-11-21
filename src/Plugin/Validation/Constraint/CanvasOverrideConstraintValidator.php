@@ -62,13 +62,14 @@ final class CanvasOverrideConstraintValidator extends ConstraintValidator {
           $constraint->inputs['absence'] ?? [],
           [PropSource::EntityField->value, PropSource::HostEntityUrl->value],
         ));
-        $modified = new ComponentTreeMeetsRequirementsConstraint([
-          'inputs' => [
-            'absence' => $allowed_absence,
-            'presence' => $constraint->inputs['presence'],
-          ],
-          'tree' => $constraint->tree,
-        ]);
+        // Clone rather than construct: Drupal Canvas 1.13 turned the
+        // constraint's options array into required named arguments, and the
+        // public $inputs property works the same way on every 1.x release.
+        $modified = clone $constraint;
+        $modified->inputs = [
+          'absence' => $allowed_absence,
+          'presence' => $constraint->inputs['presence'],
+        ];
         $this->inner->validate($value, $modified);
         return;
       }

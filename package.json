@@ -28,10 +28,10 @@
     "test:chromium": "BROWSER=chromium node ./node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.js",
     "test:firefox": "BROWSER=firefox node ./node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.js",
     "test:webkit": "BROWSER=webkit node ./node_modules/@cucumber/cucumber/bin/cucumber.js --config cucumber.js",
-    "generate-reports": "generate-reports"
+    "generate-reports": "node ./node_modules/@vardot/varbase-e2e/bin/generate-reports.js"
   },
   "devDependencies": {
-    "@vardot/varbase-e2e": "^2.0.7",
+    "@vardot/varbase-e2e": "^2.0.8",
     "cspell": "^8.16.1",
     "eslint": "^8.57.1",
     "eslint-config-airbnb-base": "^15.0.0",
@@ -66,8 +66,5 @@
     "Firefox ESR"
   ],
   "packageManager": "yarn@4.18.1",
-  "_resolutions_note": "varbase-e2e floats @cucumber/cucumber '*' which resolves to v13 (needs Node 22); the resolution below pins the transitive cucumber to the 12.x line so the suite runs on Node 20.",
-  "resolutions": {
-    "@cucumber/cucumber": "12.9.0"
-  }
+  "_resolutions_note": "varbase-e2e floats @cucumber/cucumber '*' which resolves to v13 (needs Node 22); the resolution below pins the transitive cucumber to the 12.x line so the suite runs on Node 20."
 }

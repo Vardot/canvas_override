@@ -26,8 +26,9 @@ yarn install
 yarn playwright install --with-deps chromium
 ```
 
-varbase-e2e pins `@cucumber/cucumber` to the 12.x line (Node 20 compatible) via a
-`resolutions` entry so the whole suite runs on the same Cucumber instance.
+`package.json` lists only `@vardot/varbase-e2e`: it brings Cucumber, Playwright
+and the pretty formatter in the versions it is tested with, so the whole suite
+runs on one Cucumber instance.
 
 ## Point the suite at your site
 
