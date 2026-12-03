@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\canvas_override\Hook;
 
+use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas_override\CanvasOverrideServiceProvider;
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Access\CsrfTokenGenerator;
@@ -68,9 +69,10 @@ class CanvasOverrideHooks {
   /**
    * Implements hook_entity_view_alter().
    *
-   * When a node has a per-node Canvas layout stored in field_canvas_layout,
-   * replaces whatever the ContentTemplate (or standard Drupal) rendered with
-   * just the per-node canvas layout.
+   * Normally a non-empty field_canvas_layout replaces the content template.
+   * If the template has exposed slots, keep the template and merge the
+   * per-node tree into those slots (shared mapped chrome + per-node body).
+   * No exposed slots → same full override as before.
    */
   #[Hook('entity_view_alter')]
   public function entityViewAlter(array &$build, EntityInterface $entity, EntityViewDisplayInterface $display): void {
@@ -110,6 +112,45 @@ class CanvasOverrideHooks {
       return;
     }
 
+    $template = ContentTemplate::loadForEntity($entity, 'full');
+    if ($template instanceof ContentTemplate && $template->status() && $template->getExposedSlots() !== []) {
+      try {
+        $hybrid = $this->buildExposedSlotHybrid($template, $entity);
+      }
+      catch (\Throwable $e) {
+        \Drupal::logger('canvas_override')->error('Exposed-slot hybrid render failed for node @nid: @message', [
+          '@nid' => (string) $entity->id(),
+          '@message' => $e->getMessage(),
+        ]);
+        // Fall back to full per-node override.
+        $hybrid = NULL;
+      }
+      if ($hybrid !== NULL) {
+        foreach (Element::children($build) as $key) {
+          unset($build[$key]);
+        }
+        unset($build['#theme']);
+        foreach ($hybrid as $key => $value) {
+          if ($key === '#cache') {
+            continue;
+          }
+          $build[$key] = $value;
+        }
+        $build['#cache']['tags'] = array_unique(array_merge(
+          $build['#cache']['tags'] ?? [],
+          $hybrid['#cache']['tags'] ?? [],
+          $template->getCacheTags(),
+          $entity->getCacheTags(),
+        ));
+        $build['#cache']['contexts'] = array_unique(array_merge(
+          $build['#cache']['contexts'] ?? [],
+          $hybrid['#cache']['contexts'] ?? [],
+          ['route.name.is_canvas_editor_ui'],
+        ));
+        return;
+      }
+    }
+
     foreach (Element::children($build) as $key) {
       unset($build[$key]);
     }
@@ -120,6 +161,39 @@ class CanvasOverrideHooks {
       'type' => 'canvas_naive_render_sdc_tree',
       'settings' => [],
     ]);
+  }
+
+  /**
+   * Merge field_canvas_layout into the template's exposed slots and render.
+   */
+  private function buildExposedSlotHybrid(ContentTemplate $template, NodeInterface $entity): array {
+    $tree = $template->getComponentTree($entity);
+    $exposed = $template->getExposedSlots();
+    // Upstream currently only allows one exposed slot.
+    $slot_info = reset($exposed);
+    $parent_uuid = $slot_info['component_uuid'];
+    $slot = $slot_info['slot_name'];
+
+    $merged = $tree->getValue();
+    $existing_uuids = array_column($merged, 'uuid');
+
+    // Override saves its own tree (roots have no parent). Remap those onto
+    // the exposed slot for this render only; leave the stored field alone.
+    foreach ($entity->get(CANVAS_OVERRIDE_FIELD_NAME) as $item) {
+      $value = $item->getValue();
+      if (\in_array($value['uuid'], $existing_uuids, TRUE)) {
+        continue;
+      }
+      if (($value['parent_uuid'] ?? NULL) === NULL || ($value['parent_uuid'] ?? '') === '') {
+        $value['parent_uuid'] = $parent_uuid;
+        $value['slot'] = $slot;
+      }
+      $merged[] = $value;
+      $existing_uuids[] = $value['uuid'];
+    }
+
+    $tree->setValue($merged);
+    return $tree->toRenderable($template, FALSE);
   }
 
   /**
