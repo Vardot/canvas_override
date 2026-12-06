@@ -70,7 +70,7 @@ feature (no PHP fixture). Override the bundle, label and alias per run with the
 | `01-02-01-canvas-override-smoke` | `@smoke` | Seeded content and home page load with no JS errors |
 | `02-01-01-content-type-form` | `@admin @form` | The Canvas layout fieldset, the enable checkbox, field creation |
 | `02-02-01-canvas-tabs-and-operations` | `@admin` | The Canvas Override / Reset tabs and the content-list operation link |
-| `03-01-01-canvas-editor` | `@canvas @editor` | Tab redirect to `/canvas/editor/node/{nid}`, editor mount, hidden Page data panel |
+| `03-01-01-canvas-editor` | `@canvas @editor` | Tab redirect to `/canvas/editor/node/{nid}`, editor mount, Page data panel with only the title and publishing settings |
 | `03-04-01-exposed-slot` | `@editor @exposed-slot` | With a template that exposes a slot, the editor holds only the content's own components (none copied from the template, stored copies left out), and a component added in the editor shows on the page inside the template |
 | `03-02-01-reset-layout` | `@reset` | Reset clears the layout and returns to the content with the success message |
 | `04-01-01-access-control` | `@access` | The full Canvas + Reset tab access matrix, one scenario per permission tier (admin, global, per-bundle, reset, template, content editor, authenticated) |

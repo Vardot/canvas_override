@@ -37,6 +37,8 @@
     "canvas primary panel": "[data-testid='canvas-primary-panel']",
     "canvas contextual panel": "[data-testid='canvas-contextual-panel']",
     "canvas page data panel": "[data-testid='canvas-contextual-panel--page-data']",
+    "canvas page data title field": "[data-testid='canvas-contextual-panel'] input[name='title[0][value]']",
+    "canvas page data body field": "[data-testid='canvas-contextual-panel'] [name^='body[0]']",
     "canvas library button": "[data-testid='canvas-side-menu'] [aria-label='Library']",
     "canvas layers button": "[data-testid='canvas-side-menu'] [aria-label='Layers']",
     "canvas library components tab": "[data-testid='canvas-library-components-tab-select']",

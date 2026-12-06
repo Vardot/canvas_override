@@ -102,8 +102,10 @@ Canvas handles the visual layout.
 ### Where do I edit content field values?
 
 Use the content item's **Edit** tab (the standard Drupal edit form). Canvas
-Override hides entity fields from the Canvas editor's Page data panel to keep
-the editing experience focused on layout.
+Override removes entity fields from the Canvas editor's Page data panel to keep
+the editing experience focused on layout. The panel keeps the title, the
+publishing information and the menu settings, so the title and menu settings
+can still be changed in Canvas.
 
 ### Can I override layouts for only some content items?
 
@@ -171,9 +173,10 @@ both Canvas and Canvas Override. See the
 
 ### The Page data panel shows all entity fields
 
-Canvas Override hides entity fields from the Page data panel by default. If
-fields are visible, clear the cache with `drush cr` and verify the module is
-enabled.
+Canvas Override removes entity fields from the Page data panel by default; the
+panel keeps only the title, the publishing information and the menu
+settings. If other fields are visible, clear the cache with `drush cr` and
+verify the module is enabled.
 
 ### Canvas tab not appearing
 

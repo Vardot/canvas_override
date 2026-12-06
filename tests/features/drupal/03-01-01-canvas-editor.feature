@@ -21,18 +21,17 @@ Feature: Canvas Override - per-content Canvas editor
     And the "canvas topbar" element should be attached within 30 seconds
     And the "canvas contextual panel" element should be attached within 30 seconds
 
-  @wip
-  Scenario: The Page data panel is hidden in Canvas Override mode
-    # canvas_override sets drupalSettings.canvas.hidePageDataPanel = TRUE so
-    # field data is edited through the standard node form, not the editor.
-    # The hide is performed by the Canvas React app and therefore only takes
-    # effect when the running drupal/canvas build carries the matching
-    # #3567225 front-end change. Tagged @wip (excluded by "not @wip") until the
-    # patch front-end hunks land in the pinned Canvas release.
+  Scenario: The Page data panel keeps only the title and publishing settings
+    # canvas_override removes every entity field but the title from the
+    # editor's entity form (field data is edited on the node Edit form) and
+    # hides the Page data tab label. The form itself stays: it is where the
+    # title is changed in Canvas (see 03-03-01-required-field-publish).
     Given I am on the Canvas Override test content
     When I click the "node canvas override tab" element
     Then the "canvas primary panel" element should be attached within 30 seconds
-    And the "canvas page data panel" element should have a count of 0
+    And the "canvas page data title field" element should be visible within 30 seconds
+    And the "canvas page data body field" element should have a count of 0
+    And the "canvas page data panel" element should be hidden
 
   @canvas-override @editor @props
   Scenario: Editing a component's props saves without a server error

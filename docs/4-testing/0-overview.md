@@ -27,8 +27,8 @@ scenarios — the varbase-e2e suite asserts that:
   content and disappear for users without rights;
 - a **Canvas** operation link appears in the content list;
 - the Canvas Override tab redirects to the per-content Canvas editor
-  (`/canvas/editor/node/{nid}`) and the editor mounts with the Page data panel
-  hidden;
+  (`/canvas/editor/node/{nid}`) and the editor mounts with a Page data panel
+  that holds only the title, the publishing information and the menu settings;
 - the reset action clears the layout and returns the editor to the content with
   the *“Canvas layout reset to the shared default template.”* message;
 - the global and per-bundle permissions are registered on the permissions page;

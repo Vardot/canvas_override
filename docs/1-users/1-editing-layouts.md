@@ -96,9 +96,14 @@ rendered on the front end.
 ## Editing Content Fields
 
 Content fields (body text, images, taxonomy terms, custom fields) are **not**
-edited inside the Canvas editor. Canvas Override hides entity fields from the
-Canvas editor's Page data panel to keep the editing experience focused on
-layout.
+edited inside the Canvas editor. Canvas Override removes them from the Canvas
+editor's Page data panel to keep the editing experience focused on layout.
+
+The Page data panel itself stays, without its tab label. When no component is
+selected it shows the **title** and the **menu settings**, which you can change
+and publish from the editor, and the publishing information (status, last
+saved, author). When
+a component is selected, the panel shows that component's settings.
 
 To update field values:
 

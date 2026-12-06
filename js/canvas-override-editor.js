@@ -1,11 +1,15 @@
 /**
  * @file
- * Hides the Canvas editor's Page data panel on Canvas Override nodes.
+ * Hides the Canvas editor's Page data tab label on Canvas Override nodes.
  *
- * A Canvas Override node keeps its field data on the standard Drupal edit
- * form, so the editor's Page data tab is not meaningful there. Drupal Canvas
- * ships its editor as a prebuilt bundle, so this runs alongside that bundle
- * instead of being compiled into it.
+ * Only the tab label is hidden. When a component is selected, the editor moves
+ * to that component's Settings tab. When none is selected, Page data is the
+ * only panel and its form stays visible: it holds the title, the publishing
+ * information and the menu settings, the only node data edited in Canvas. Canvas Override removes every other entity field from that form on
+ * the server, since field data is edited on the standard Drupal edit form.
+ *
+ * Drupal Canvas ships its editor as a prebuilt bundle, so this runs alongside
+ * that bundle instead of being compiled into it.
  */
 
 ((Drupal, drupalSettings, once) => {
@@ -15,7 +19,7 @@
   const HIDDEN_CLASS = 'canvas-override-hidden';
 
   /**
-   * Whether the Page data panel should be hidden for this request.
+   * Whether the Page data tab label should be hidden for this request.
    *
    * @return {boolean}
    *   TRUE when the editor is showing a Canvas Override enabled node.
@@ -28,7 +32,7 @@
   }
 
   /**
-   * Hides the Page data tab and moves selection off it when it is active.
+   * Hides the Page data tab label and moves to the next tab when there is one.
    */
   function hidePageData() {
     document.querySelectorAll(TRIGGER).forEach((trigger) => {
@@ -36,7 +40,8 @@
       trigger.setAttribute('hidden', 'hidden');
 
       // The editor mounts with Page data selected. Move to the next available
-      // tab so the editor does not open on a panel that is not there.
+      // tab (a selected component's Settings) when there is one; with no
+      // component selected Page data is the only panel and stays shown.
       if (trigger.getAttribute('data-state') !== 'active') {
         return;
       }

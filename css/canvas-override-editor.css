@@ -3,8 +3,9 @@
  * Editor styles for Canvas Override.
  */
 
-/* Keeps the Page data tab out of the layout even while the editor re-renders,
-   so it never flashes into view before the behaviour hides it. */
+/* Keeps the Page data tab label out of the layout even while the editor
+   re-renders, so it never flashes into view before the behaviour hides it.
+   The Page data form itself stays visible. */
 .canvas-override-hidden {
   display: none !important;
 }

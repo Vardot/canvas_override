@@ -562,9 +562,15 @@ class CanvasOverrideHooks {
   /**
    * Implements hook_js_settings_alter().
    *
-   * Injects a flag telling the Canvas editor to hide the Page data panel when
-   * editing a Canvas Override enabled node. Nodes use the standard Drupal edit
-   * form for their field data; the Page data panel is not needed here.
+   * Injects a flag telling the Canvas editor to hide the Page data tab label
+   * when editing a Canvas Override enabled node, so the editor opens on a
+   * component's Settings tab when one is selected.
+   *
+   * The Page data panel itself stays: when no component is selected it is the
+   * only panel, and it is where editors change the title and the menu
+   * settings in Canvas, next to the publishing information. Every other entity
+   * field is removed from that form (entity field data is edited on the
+   * standard node Edit form).
    *
    * The entity is resolved from the request path rather than from route
    * parameters. Canvas serves its editor shell through a route match that
@@ -572,6 +578,8 @@ class CanvasOverrideHooks {
    * yields NULL and the flag would never be set.
    *
    * @see \Drupal\canvas_override\Hook\CanvasOverrideHooks::libraryInfoAlter()
+   * @see \Drupal\canvas_override\Hook\CanvasOverrideHooks::entityFormDisplayAlter()
+   * @see \Drupal\canvas_override\Hook\CanvasOverrideHooks::formAlter()
    */
   #[Hook('js_settings_alter')]
   public function jsSettingsAlter(array &$settings, AttachedAssetsInterface $assets): void {

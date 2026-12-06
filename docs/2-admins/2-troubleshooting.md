@@ -87,13 +87,16 @@ prevent validation failures:
 ### Symptoms
 
 The Canvas editor's Page data panel displays entity fields (body, images,
-etc.) instead of being hidden.
+etc.).
 
 ### Explanation
 
-Canvas Override hides entity fields from the Page data panel because field
-content is managed through the standard Drupal edit form, not the Canvas
-editor.
+On a Canvas Override content item, the Page data panel shows only the title,
+the publishing information (status, last saved, author) and the menu settings. Canvas Override
+removes every other entity field from it, because field content is managed
+through the standard Drupal edit form, not the Canvas editor. The panel itself
+stays (its tab label is hidden), since it is where the title and status are
+changed in Canvas.
 
 ### Solutions
 
