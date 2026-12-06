@@ -1,0 +1,27 @@
+name: 'Canvas Override - Exposed slot test base (template with an exposed slot)'
+description: >
+  Creates a "Product page" content type with Canvas Override on. Its content
+  template, which exposes one slot for per-content components, and the test
+  content are created by exposed-slot-test-content.php, run with
+  `drush php:script` after this recipe: a content template holds a version
+  hash for each component, and that hash depends on the Drupal core and Canvas
+  versions of the site, so it cannot be shipped as static config.
+
+  Used by the 03-04-01 exposed slot feature. Works on both Drupal core
+  (Standard) and Drupal CMS.
+type: 'Content type'
+install:
+  - node
+  - field
+  - path
+  - navigation
+  - canvas
+  - canvas_override
+config:
+  strict: false
+  actions:
+    node.type.product_page:
+      setThirdPartySetting:
+        module: canvas_override
+        key: enabled
+        value: true

@@ -30,6 +30,9 @@ canvas_override depends on:
 The varbase-e2e jobs build the site and apply the two test recipes with
 `drush recipe`: `tests/fixtures/marketing_campaign_test_base` (the ready type with Canvas
 Override on) and `tests/fixtures/department_test_base` (a plain type with it off).
+`tests/fixtures/exposed_slot_test_base` adds a type whose content template exposes
+a slot; its template and content are created by
+`drush php:script tests/fixtures/exposed_slot_test_base/exposed-slot-test-content.php`.
 Everything else — login, user provisioning, creating the seeded campaign node,
 and enabling Canvas Override on the Department type — happens inside the
 scenarios, through the browser.

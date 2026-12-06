@@ -38,7 +38,12 @@ allows nodes to be treated as valid canvas entities.
 - **`load(entity)`**: When a node's canvas field is empty (first editor open),
   copies the ContentTemplate default components into the node's own field.
   This avoids returning a dangling `ComponentTreeItemList` that causes 500
-  errors with `content_moderation`.
+  errors with `content_moderation`. When the ContentTemplate has an exposed
+  slot, nothing is copied: the page always renders the template's own
+  components, so the field holds only the node's slot content. Copies of
+  template components stored by earlier versions are left out of the tree
+  (`perContentSlotItems()`), and their per-content children move to the root,
+  which the page renders in the exposed slot.
 
 ### View Builder
 
@@ -92,7 +97,8 @@ Editor clicks Canvas tab
   → CanvasRedirectController redirects to Canvas editor
   → Canvas editor requests component tree via API
   → CanvasOverrideComponentTreeLoader::load()
-    → If field empty: seeds from ContentTemplate
+    → Template with an exposed slot: only the node's own slot content
+    → Otherwise, if field empty: seeds from ContentTemplate
     → Returns component tree for editing
   → Non-layout fields hidden from editor form
   → Editor saves

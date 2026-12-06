@@ -105,4 +105,69 @@ class CanvasOverrideComponentTreeLoaderTest extends UnitTestCase {
     $this->assertSame('field_canvas_components', $loader->getCanvasFieldName($this->createNode(['field_canvas_components'])));
   }
 
+  /**
+   * Builds a component tree item.
+   *
+   * @param string $uuid
+   *   The component instance UUID.
+   * @param string|null $parent_uuid
+   *   The parent component UUID, NULL at the root.
+   * @param string|null $slot
+   *   The parent slot, NULL at the root.
+   * @param string $content
+   *   A text input, to tell stored copies apart.
+   *
+   * @return array<string, mixed>
+   *   The item, as stored in a component tree field.
+   */
+  protected static function item(string $uuid, ?string $parent_uuid = NULL, ?string $slot = NULL, string $content = ''): array {
+    return [
+      'parent_uuid' => $parent_uuid,
+      'slot' => $slot,
+      'uuid' => $uuid,
+      'component_id' => 'sdc.example.message',
+      'component_version' => 'abc',
+      'inputs' => json_encode(['content' => $content]),
+      'label' => NULL,
+    ];
+  }
+
+  /**
+   * A per-content tree holds only its own slot content.
+   *
+   * Stored copies of template components are dropped (with any edit made to
+   * them), their per-content children move to the root, deeper descendants
+   * keep their parent, and the stored order is kept.
+   */
+  public function testPerContentSlotItems(): void {
+    $template_uuids = ['t-branding', 't-message', 't-slot'];
+    $stored = [
+      self::item('t-branding'),
+      self::item('t-message', content: 'edited copy of the shared message'),
+      self::item('t-slot'),
+      self::item('own-in-slot', 't-slot', 'content', 'in the exposed slot'),
+      self::item('own-nested', 'own-in-slot', 'content', 'nested'),
+      self::item('own-root', content: 'at the root'),
+    ];
+
+    $this->assertSame([
+      self::item('own-in-slot', content: 'in the exposed slot'),
+      self::item('own-nested', 'own-in-slot', 'content', 'nested'),
+      self::item('own-root', content: 'at the root'),
+    ], CanvasOverrideComponentTreeLoader::perContentSlotItems($stored, $template_uuids));
+  }
+
+  /**
+   * A tree with no template copies is returned unchanged.
+   */
+  public function testPerContentSlotItemsKeepsOwnTree(): void {
+    $stored = [
+      self::item('own-root'),
+      self::item('own-child', 'own-root', 'content'),
+    ];
+
+    $this->assertSame($stored, CanvasOverrideComponentTreeLoader::perContentSlotItems($stored, ['t-slot']));
+    $this->assertSame([], CanvasOverrideComponentTreeLoader::perContentSlotItems([], ['t-slot']));
+  }
+
 }

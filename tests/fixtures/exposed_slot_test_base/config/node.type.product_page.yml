@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies: {  }
+name: 'Product page'
+type: product_page
+description: 'Products, for the Canvas Override exposed slot tests.'
+help: null
+new_revision: true
+preview_mode: 1
+display_submitted: false

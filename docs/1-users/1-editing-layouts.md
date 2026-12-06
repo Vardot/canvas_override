@@ -50,6 +50,21 @@ From here you can:
 Changes are saved to the content item's own `field_canvas_layout` field and do
 **not** affect the ContentTemplate default or other content items.
 
+### Content templates with an exposed slot
+
+When the content type's ContentTemplate exposes a slot, the page always shows
+the template's own components (the shared layout) and places this content
+item's components in the exposed slot. The Canvas editor then starts empty and
+shows only this content item's components: the shared template components are
+edited on the ContentTemplate, not per content item, and do not appear in the
+per-content editor. Components you add are shown in the exposed slot on the
+page.
+
+Content items whose layout was started with an earlier version may hold copies
+of the template components. Those copies are not shown in the editor or on the
+page; the content item's own components are kept and shown in the exposed
+slot.
+
 ## Editing Workflow
 
 ### Step 1: Open the Canvas Tab

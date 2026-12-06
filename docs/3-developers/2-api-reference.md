@@ -75,6 +75,18 @@ Loads the component tree for an entity. For nodes with an empty canvas field
 (first editor open), copies the ContentTemplate default into the node's own
 field to avoid returning a dangling `ComponentTreeItemList`.
 
+When the node's ContentTemplate is enabled and has an exposed slot, nothing is
+copied and the tree holds only the node's own slot content: stored copies of
+template components are left out (in memory; the next save from the editor
+stores the cleaned tree).
+
+**`perContentSlotItems(array $items, array $template_uuids): array`**
+
+Static. Drops items whose UUID is a template component and moves their direct
+children to the root. The node page uses the same filter for the exposed-slot
+render, so the editor and the page always show the same per-content
+components.
+
 ---
 
 ### CanvasOverrideNodeViewBuilder

@@ -6,6 +6,7 @@ namespace Drupal\canvas_override\Hook;
 
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas_override\CanvasOverrideServiceProvider;
+use Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader;
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Access\CsrfTokenGenerator;
 use Drupal\Core\Asset\AttachedAssetsInterface;
@@ -117,7 +118,7 @@ class CanvasOverrideHooks {
     }
 
     $template = ContentTemplate::loadForEntity($entity, 'full');
-    if ($template instanceof ContentTemplate && $template->status() && $template->getExposedSlots() !== []) {
+    if ($template instanceof ContentTemplate && CanvasOverrideComponentTreeLoader::hasExposedSlot($template)) {
       try {
         $hybrid = $this->buildExposedSlotHybrid($template, $entity);
       }
@@ -169,6 +170,13 @@ class CanvasOverrideHooks {
 
   /**
    * Merge field_canvas_layout into the template's exposed slots and render.
+   *
+   * The template's own components always come from the template. The stored
+   * tree contributes only its per-content slot content: stored copies of
+   * template components are left out, the same way the editor leaves them
+   * out, so the editor and the page show the same thing.
+   *
+   * @see \Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader::perContentSlotItems()
    */
   private function buildExposedSlotHybrid(ContentTemplate $template, NodeInterface $entity): array {
     $tree = $template->getComponentTree($entity);
@@ -183,8 +191,11 @@ class CanvasOverrideHooks {
 
     // Override saves its own tree (roots have no parent). Remap those onto
     // the exposed slot for this render only; leave the stored field alone.
-    foreach ($entity->get(CANVAS_OVERRIDE_FIELD_NAME) as $item) {
-      $value = $item->getValue();
+    $own = CanvasOverrideComponentTreeLoader::perContentSlotItems(
+      $entity->get(CANVAS_OVERRIDE_FIELD_NAME)->getValue(),
+      $existing_uuids,
+    );
+    foreach ($own as $value) {
       if (\in_array($value['uuid'], $existing_uuids, TRUE)) {
         continue;
       }

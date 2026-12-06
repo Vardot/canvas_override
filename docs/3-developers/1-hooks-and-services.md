@@ -27,7 +27,9 @@ Canvas Override's key services, third-party settings, and how to extend them.
 - **Registered via**: `CanvasOverrideServiceProvider::alter()`
 - **Purpose**: Allows nodes to be treated as valid canvas entities. When a
   node's canvas field is empty (first editor open), copies the
-  ContentTemplate default into the node's own field.
+  ContentTemplate default into the node's own field. When the ContentTemplate
+  has an exposed slot, copies nothing: the node's field holds only its own
+  slot content, and stored copies of template components are left out.
 
 ### CanvasOverrideNodeViewBuilder
 

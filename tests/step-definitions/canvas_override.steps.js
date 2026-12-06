@@ -637,6 +637,178 @@ Given(/^(?:I |we )?go to the job posting test content$/, async function () {
 });
 
 /**
+ * Open a content item by its exact title, found through the content list.
+ *
+ * Example: Given I go to the "Exposed slot new content" content
+ */
+Given(/^(?:I |we )?go to the "([^"]*)" content$/, async function (title) {
+  await attempt(async () => {
+    await gotoUrl(
+      this.page,
+      `${this.parameters.launchUrl}/admin/content?title=${encodeURIComponent(title)}`,
+    );
+    await waitForPageLoad(this.page, this.minWaitTime && this.minWaitTime.page);
+    const href = await this.page.evaluate((text) => {
+      const links = [...document.querySelectorAll('table tbody a[href]')];
+      const hit = links.find((a) => a.textContent.trim() === text);
+      return hit ? hit.getAttribute('href') : null;
+    }, title);
+    if (!href) {
+      throw new Error(`No content titled "${title}" in the content list`);
+    }
+    const url = href.startsWith('http')
+      ? href
+      : `${this.parameters.launchUrl}${href}`;
+    await gotoUrl(this.page, url);
+    await waitForPageLoad(this.page, this.minWaitTime && this.minWaitTime.page);
+  }, `Could not open the "${title}" content`);
+});
+
+/**
+ * Read the layout the Canvas editor loaded for the node it is editing.
+ *
+ * Polls Canvas's own layout API (the request the editor makes) until it
+ * answers, and returns every component instance in the content region,
+ * nested ones included.
+ *
+ * @param {import('playwright').Page} page - the page showing the editor.
+ *
+ * @return {Promise<Array<{uuid: string, type: string}>>} The components.
+ */
+async function canvasEditorComponents(page) {
+  await page.waitForURL(/\/canvas\/editor\/node\/\d+/, { timeout: 30000 });
+  const nid = page.url().match(/\/canvas\/editor\/node\/(\d+)/)[1];
+  await expect(page.getByTestId('canvas-contextual-panel')).toBeAttached({
+    timeout: 30000,
+  });
+  return page.evaluate(async (id) => {
+    const response = await fetch(`/canvas/api/v0/layout/node/${id}`, {
+      credentials: 'same-origin',
+    });
+    if (!response.ok) {
+      throw new Error(`Canvas layout API answered ${response.status}`);
+    }
+    const data = await response.json();
+    const found = [];
+    const walk = (nodes) => {
+      (nodes || []).forEach((node) => {
+        if (node.nodeType === 'component') {
+          found.push({ uuid: node.uuid, type: node.type });
+        }
+        walk(node.components);
+        walk(node.slots);
+      });
+    };
+    walk(data.layout);
+    return found;
+  }, nid);
+}
+
+/**
+ * Assert how many components the Canvas editor offers for the node.
+ *
+ * Example #1: Then the Canvas editor should show 0 components
+ * Example #2: Then the Canvas editor should show 2 components
+ */
+Then(
+  /^the Canvas editor should show (\d+) components?$/,
+  { timeout: 60 * 1000 },
+  async function (count) {
+    const components = await canvasEditorComponents(this.page);
+    expect(
+      components,
+      `The Canvas editor shows: ${JSON.stringify(components)}`,
+    ).toHaveLength(Number(count));
+  },
+);
+
+/**
+ * Assert that the Canvas editor's preview shows (or does not show) a text.
+ *
+ * Example #1: Then the Canvas editor preview should show "PER-CONTENT SLOT MESSAGE"
+ * Example #2: Then the Canvas editor preview should not show "SHARED TEMPLATE MESSAGE"
+ */
+Then(
+  /^the Canvas editor preview should( not)? show "([^"]*)"$/,
+  { timeout: 60 * 1000 },
+  async function (negate, text) {
+    const preview = this.page
+      .frameLocator('iframe[title="Preview"]')
+      .locator('body');
+    // Wait for the preview to render the page before reading it.
+    await expect(preview).toContainText(/\S/, { timeout: 30000 });
+    if (negate) {
+      await expect(preview).not.toContainText(text);
+    } else {
+      await expect(preview).toContainText(text, { timeout: 30000 });
+    }
+  },
+);
+
+/**
+ * Add a component from the Canvas Library to the node open in the editor.
+ *
+ * Drags the Library item onto the empty content region, the way an editor
+ * does, then waits until the editor's layout holds one more component.
+ *
+ * Example: When I add the "Powered by Drupal" component in the Canvas editor
+ */
+When(
+  /^(?:I |we )?add the "([^"]*)" component in the Canvas editor$/,
+  { timeout: 120 * 1000 },
+  async function (label) {
+    await attempt(async () => {
+      const before = (await canvasEditorComponents(this.page)).length;
+      await this.page
+        .locator("[data-testid='canvas-side-menu'] [aria-label='Library']")
+        .click();
+      const item = this.page
+        .locator('[aria-roledescription="draggable"]')
+        .filter({ hasText: label })
+        .first();
+      await item.waitFor({ state: 'visible', timeout: 30000 });
+      await item.scrollIntoViewIfNeeded();
+      const from = await item.boundingBox();
+      const frame = this.page.frameLocator('iframe[title="Preview"]');
+      const zone = frame
+        .locator('.canvas--region-empty-placeholder, [class*=emptyDropZone]')
+        .first();
+      await zone.waitFor({ state: 'attached', timeout: 30000 });
+      const frameBox = await this.page
+        .locator('iframe[title="Preview"]')
+        .boundingBox();
+      const zoneBox = await zone.boundingBox();
+      const to = zoneBox
+        ? {
+            x: zoneBox.x + zoneBox.width / 2,
+            y: zoneBox.y + Math.min(zoneBox.height / 2, 120),
+          }
+        : { x: frameBox.x + frameBox.width / 2, y: frameBox.y + 400 };
+      const sx = from.x + from.width / 2;
+      const sy = from.y + from.height / 2;
+      await this.page.mouse.move(sx, sy);
+      await this.page.mouse.down();
+      await this.page.mouse.move(sx + 10, sy + 8, { steps: 5 });
+      await this.page.mouse.move((sx + to.x) / 2, (sy + to.y) / 2, {
+        steps: 15,
+      });
+      await this.page.mouse.move(to.x, to.y, { steps: 20 });
+      for (let i = 0; i < 6; i++) {
+        // Small moves let the drop zone register the hover before release.
+        // eslint-disable-next-line no-await-in-loop
+        await this.page.mouse.move(to.x + (i % 2 ? 2 : -2), to.y, { steps: 2 });
+      }
+      await this.page.mouse.up();
+      await expect
+        .poll(async () => (await canvasEditorComponents(this.page)).length, {
+          timeout: 30000,
+        })
+        .toBe(before + 1);
+    }, `Could not add the "${label}" component in the Canvas editor`);
+  },
+);
+
+/**
  * Resolve the seeded test content's node id, then navigate to one of its
  * Canvas Override routes (canvas | canvas/reset | canvas/default). Used by the
  * access-matrix scenarios to hit the route directly and assert a 403 / access

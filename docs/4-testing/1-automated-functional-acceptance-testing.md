@@ -48,6 +48,7 @@ The suite is built around the marketing-team use case (see
 |--------|----------|
 | `tests/fixtures/marketing_campaign_test_base` | The **ready** custom *Marketing campaign* content type with image / body / tags fields, a nice non-empty default full-content Canvas layout, and Canvas Override **already activated**. This is the type the suite reaches at `/canvas-override-test`. |
 | `tests/fixtures/department_test_base` | A plain *Department* content type with Canvas Override **not activated** — the suite turns it on through the content type form to prove the enable flow creates the Canvas Layout field. |
+| `tests/fixtures/exposed_slot_test_base` | A *Product page* content type with Canvas Override on. Its content template (shared components and one exposed slot) and three products come from `exposed-slot-test-content.php`, run with `drush php:script` after the recipe, because component versions depend on the installed core and Canvas. |
 
 Both recipes apply cleanly on **Drupal core (Standard)** and **Drupal CMS**:
 field storages the profile already ships are kept; the ones it does not are
@@ -70,6 +71,7 @@ feature (no PHP fixture). Override the bundle, label and alias per run with the
 | `02-01-01-content-type-form` | `@admin @form` | The Canvas layout fieldset, the enable checkbox, field creation |
 | `02-02-01-canvas-tabs-and-operations` | `@admin` | The Canvas Override / Reset tabs and the content-list operation link |
 | `03-01-01-canvas-editor` | `@canvas @editor` | Tab redirect to `/canvas/editor/node/{nid}`, editor mount, hidden Page data panel |
+| `03-04-01-exposed-slot` | `@editor @exposed-slot` | With a template that exposes a slot, the editor holds only the content's own components (none copied from the template, stored copies left out), and a component added in the editor shows on the page inside the template |
 | `03-02-01-reset-layout` | `@reset` | Reset clears the layout and returns to the content with the success message |
 | `04-01-01-access-control` | `@access` | The full Canvas + Reset tab access matrix, one scenario per permission tier (admin, global, per-bundle, reset, template, content editor, authenticated) |
 | `04-02-01-permissions` | `@permissions` | Global and per-bundle permissions are registered |
