@@ -40,6 +40,11 @@ class CanvasOverrideHooks {
 
   use StringTranslationTrait;
 
+  /**
+   * Whether nodeFieldValuesInit() is restoring values right now.
+   */
+  private bool $restoringOriginalValues = FALSE;
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly RouteMatchInterface $routeMatch,
@@ -430,52 +435,55 @@ class CanvasOverrideHooks {
    */
   #[Hook('node_field_values_init')]
   public function nodeFieldValuesInit(NodeInterface $node): void {
-    if (!\str_starts_with((string) $this->routeMatch->getRouteName(), 'canvas.api.')) {
+    if ($this->restoringOriginalValues
+      || !\str_starts_with((string) $this->routeMatch->getRouteName(), 'canvas.api.')
+      || !$node->id()) {
       return;
     }
 
-    // Skip if no ID (truly new node).
-    if (!$node->id()) {
-      return;
-    }
-
-    $node_type = $this->entityTypeManager->getStorage('node_type')->load($node->bundle());
-    if (!$node_type instanceof NodeTypeInterface) {
-      return;
-    }
-    if (!$node_type->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
-      return;
-    }
-
-    // Load the original node from the database.
-    $original = $this->entityTypeManager->getStorage('node')->loadUnchanged($node->id());
-    if (!$original instanceof NodeInterface) {
-      return;
-    }
-
-    $entity_type = $node->getEntityType();
-    // Don't restore fields that are edited in Canvas Override.
-    // Exclude entity key fields (nid, vid, uuid, langcode, …) and
-    // revision metadata keys as well.
-    $preserved_fields = array_merge(
-      ['title', CANVAS_OVERRIDE_FIELD_NAME],
-      array_values(array_filter($entity_type->getKeys())),
-      array_values(array_filter($entity_type->getRevisionMetadataKeys())),
-    );
-
-    foreach ($node->getFieldDefinitions() as $field_name => $definition) {
-      if (in_array($field_name, $preserved_fields, TRUE)) {
-        continue;
+    // Field initialization can invoke this hook again while the original node
+    // is loaded and its field values are copied.
+    $this->restoringOriginalValues = TRUE;
+    try {
+      $node_type = $this->entityTypeManager->getStorage('node_type')->load($node->bundle());
+      if (!$node_type instanceof NodeTypeInterface
+        || !$node_type->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
+        return;
       }
-      // Restore field values from original if current is empty.
-      if ($original->hasField($field_name) && $node->hasField($field_name)) {
-        $current_value = $node->get($field_name)->getValue();
-        $original_value = $original->get($field_name)->getValue();
-        // Restore if current is empty but original has a value.
-        if (empty($current_value) && !empty($original_value)) {
-          $node->set($field_name, $original_value);
+
+      // Load the original node from the database.
+      $original = $this->entityTypeManager->getStorage('node')->loadUnchanged($node->id());
+      if (!$original instanceof NodeInterface) {
+        return;
+      }
+
+      $entity_type = $node->getEntityType();
+      // Don't restore fields that are edited in Canvas Override.
+      // Exclude entity key fields (nid, vid, uuid, langcode, …) and
+      // revision metadata keys as well.
+      $preserved_fields = array_merge(
+        ['title', CANVAS_OVERRIDE_FIELD_NAME],
+        array_values(array_filter($entity_type->getKeys())),
+        array_values(array_filter($entity_type->getRevisionMetadataKeys())),
+      );
+
+      foreach ($node->getFieldDefinitions() as $field_name => $definition) {
+        if (in_array($field_name, $preserved_fields, TRUE)) {
+          continue;
+        }
+        // Restore field values from original if current is empty.
+        if ($original->hasField($field_name) && $node->hasField($field_name)) {
+          $current_value = $node->get($field_name)->getValue();
+          $original_value = $original->get($field_name)->getValue();
+          // Restore if current is empty but original has a value.
+          if (empty($current_value) && !empty($original_value)) {
+            $node->set($field_name, $original_value);
+          }
         }
       }
+    }
+    finally {
+      $this->restoringOriginalValues = FALSE;
     }
   }
 
