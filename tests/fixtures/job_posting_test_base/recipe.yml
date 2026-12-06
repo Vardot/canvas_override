@@ -1,0 +1,27 @@
+name: 'Canvas Override - Job posting test base (required field added later)'
+description: >
+  Regression fixture for https://www.drupal.org/project/canvas_override/issues/3621474.
+
+  Creates a "Job posting" content type with Canvas Override on, an optional
+  "Salary range" field and one published job posting without a salary. The
+  03-03-01 feature finds it from the content list (Pathauto may replace its
+  alias on Drupal CMS), then makes the field
+  required, the way a site builder adds a rule after content exists, and
+  publishes a change to the posting from the Canvas editor.
+
+  Works on both Drupal core (Standard) and Drupal CMS.
+type: 'Content type'
+install:
+  - node
+  - field
+  - path
+  - canvas
+  - canvas_override
+config:
+  strict: false
+  actions:
+    node.type.job_posting:
+      setThirdPartySetting:
+        module: canvas_override
+        key: enabled
+        value: true

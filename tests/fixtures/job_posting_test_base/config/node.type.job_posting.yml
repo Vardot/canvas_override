@@ -1,0 +1,10 @@
+langcode: en
+status: true
+dependencies: {  }
+name: 'Job posting'
+type: job_posting
+description: 'Open positions, for the Canvas Override required field regression test (#3621474).'
+help: null
+new_revision: true
+preview_mode: 1
+display_submitted: false

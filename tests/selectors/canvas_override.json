@@ -25,6 +25,7 @@
     "node canvas override tab": "a[href*='/node/'][href$='/canvas']",
     "node canvas reset tab": "a[href*='/node/'][href$='/canvas/reset']",
     "node edit template tab": "a[href*='/node/'][href*='/template']",
+    "node edit tab": "a[href*='/node/'][href$='/edit']",
     "node canvas override tab by text": "a[href*='/node/'][href$='/canvas']:has-text('Canvas')",
     "node reset layout tab by text": "a[href*='/node/'][href$='/canvas/reset']:has-text('Reset')",
     "content canvas operation link": "td a[href*='/canvas?'], td a[href$='/canvas'], .dropbutton a[href*='/canvas?'], .dropbutton a[href$='/canvas']",

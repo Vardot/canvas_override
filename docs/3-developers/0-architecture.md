@@ -96,7 +96,7 @@ Editor clicks Canvas tab
   → Non-layout fields hidden from editor form
   → Editor saves
   → Required field values restored from database
-  → NotNull constraints bypassed for non-layout fields
+  → NotNull skipped for configurable non-layout fields (validator, Canvas API only)
   → RestoreRequiredFieldsConstraintValidator (final restoration)
   → Non-layout fields restored before save
   → Node saved with title + field_canvas_layout

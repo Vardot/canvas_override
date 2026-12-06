@@ -603,6 +603,40 @@ Given(/^I am on the Canvas Override test content$/, async function () {
 });
 
 /**
+ * Open the job posting from the job_posting_test_base fixture.
+ *
+ * Found through the content admin list rather than a path alias, because
+ * Pathauto (present on Drupal CMS) may replace the alias the fixture sets.
+ *
+ * Example: Given I go to the job posting test content
+ */
+Given(/^(?:I |we )?go to the job posting test content$/, async function () {
+  const search = 'Senior Drupal Developer';
+  await attempt(async () => {
+    await gotoUrl(
+      this.page,
+      `${this.parameters.launchUrl}/admin/content?type=job_posting&title=${encodeURIComponent(search)}`,
+    );
+    await waitForPageLoad(this.page, this.minWaitTime && this.minWaitTime.page);
+    const href = await this.page.evaluate((text) => {
+      const links = [...document.querySelectorAll('table tbody a[href]')];
+      const hit = links.find((a) => a.textContent.includes(text));
+      return hit ? hit.getAttribute('href') : null;
+    }, search);
+    if (!href) {
+      throw new Error(
+        `No job posting titled "${search}..." in the content list`,
+      );
+    }
+    const url = href.startsWith('http')
+      ? href
+      : `${this.parameters.launchUrl}${href}`;
+    await gotoUrl(this.page, url);
+    await waitForPageLoad(this.page, this.minWaitTime && this.minWaitTime.page);
+  }, 'Could not open the job posting test content');
+});
+
+/**
  * Resolve the seeded test content's node id, then navigate to one of its
  * Canvas Override routes (canvas | canvas/reset | canvas/default). Used by the
  * access-matrix scenarios to hit the route directly and assert a 403 / access
@@ -789,3 +823,93 @@ When(
     }
   },
 );
+
+/**
+ * Set or clear "Required field" on a content type's field through Field UI.
+ *
+ * Example #1: When I make the "field_salary_range" field of the "job_posting" content type required
+ * Example #2: When I make the "field_salary_range" field of the "job_posting" content type optional
+ */
+When(
+  /^(?:I |we )?make the "([^"]*)" field of the "([^"]*)" content type (required|optional)$/,
+  async function (field, bundle, state) {
+    await attempt(async () => {
+      await gotoUrl(
+        this.page,
+        `${this.parameters.launchUrl}/admin/structure/types/manage/${bundle}/fields/node.${bundle}.${field}`,
+      );
+      await waitForPageLoad(this.page);
+      const checkbox = this.page.locator('input[name="required"]');
+      await checkbox.setChecked(state === 'required', { force: true });
+      // Gin repeats the submit button in its sticky top bar; click the first
+      // visible one so the form posts with its triggering element.
+      await this.page
+        .locator(
+          'input[type="submit"][value^="Save"], button[type="submit"]:has-text("Save")',
+        )
+        .filter({ visible: true })
+        .first()
+        .click();
+      await waitForPageLoad(this.page);
+      await expect(checkbox).toHaveCount(0, { timeout: 15000 });
+    }, `Could not make the "${field}" field of "${bundle}" ${state}`);
+  },
+);
+
+/**
+ * Change the content title in the Canvas editor's page data panel.
+ *
+ * Example: When I change the content title in the Canvas editor to "Senior Drupal Developer (Amman, Dubai or remote)"
+ */
+When(
+  /^(?:I |we )?change the content title in the Canvas editor to "([^"]*)"$/,
+  { timeout: 90 * 1000 },
+  async function (title) {
+    await attempt(async () => {
+      const input = this.page.locator('input[name="title[0][value]"]').first();
+      await input.waitFor({ state: 'visible', timeout: 60000 });
+      await input.fill(title);
+      await input.press('Tab');
+      // The edit is auto-saved; wait until the editor offers it for review.
+      await expect(
+        this.page.getByTestId('canvas-publish-review'),
+      ).toContainText(/Review \d+ change/, { timeout: 30000 });
+    }, `Could not change the content title in the Canvas editor to "${title}"`);
+  },
+);
+
+/**
+ * Record every Canvas publish API call from here on.
+ *
+ * Example: Given I watch the Canvas publish API calls
+ */
+Given(/^(?:I |we )?watch the Canvas publish API calls$/, function () {
+  this.canvasPublishCalls = [];
+  this.page.on('response', async (response) => {
+    if (response.url().includes('/canvas/api/v0/auto-saves/publish')) {
+      let body = '';
+      if (response.status() >= 400) {
+        body = await response.text().catch(() => '');
+      }
+      this.canvasPublishCalls.push({ status: response.status(), body });
+    }
+  });
+});
+
+/**
+ * Assert that publishing from the Canvas editor succeeded.
+ *
+ * Example: Then the Canvas publish API call should have succeeded
+ */
+Then(/^the Canvas publish API call should have succeeded$/, function () {
+  const calls = this.canvasPublishCalls || [];
+  expect(
+    calls.length,
+    'No Canvas publish API call was observed.',
+  ).toBeGreaterThan(0);
+  const failed = calls.filter((call) => call.status >= 400);
+  expect(
+    failed,
+    `Canvas publish failed: ${JSON.stringify(failed)}`,
+  ).toHaveLength(0);
+});

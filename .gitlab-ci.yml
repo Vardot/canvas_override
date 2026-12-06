@@ -191,6 +191,9 @@ varbase-e2e-test-drupal-core:
     - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT recipe $CI_PROJECT_DIR/tests/fixtures/marketing_campaign_test_base
     - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT recipe $CI_PROJECT_DIR/tests/fixtures/department_test_base
     - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT recipe $CI_PROJECT_DIR/tests/fixtures/canvas_override_roles_test_base
+    # Regression fixture for #3621474: a job posting saved before its Salary
+    # range field became required (03-03-01-required-field-publish.feature).
+    - $CI_PROJECT_DIR/vendor/bin/drush --root=$CI_PROJECT_DIR/$_WEB_ROOT recipe $CI_PROJECT_DIR/tests/fixtures/job_posting_test_base
     # Regression fixture for #3616302: a node type carrying canvas_override
     # enabled INLINE in its own config. On regressed code this apply aborts with
     # "Missing bundle entity" and fails the job here, before the browser runs.
@@ -291,6 +294,8 @@ varbase-e2e-test-drupal-cms:
     - $_CMS_BUILD_DIR/vendor/bin/drush --root=$_CMS_BUILD_DIR/web recipe $CI_PROJECT_DIR/tests/fixtures/marketing_campaign_test_base
     - $_CMS_BUILD_DIR/vendor/bin/drush --root=$_CMS_BUILD_DIR/web recipe $CI_PROJECT_DIR/tests/fixtures/department_test_base
     - $_CMS_BUILD_DIR/vendor/bin/drush --root=$_CMS_BUILD_DIR/web recipe $CI_PROJECT_DIR/tests/fixtures/canvas_override_roles_test_base
+    # Regression fixture for #3621474 (03-03-01-required-field-publish.feature).
+    - $_CMS_BUILD_DIR/vendor/bin/drush --root=$_CMS_BUILD_DIR/web recipe $CI_PROJECT_DIR/tests/fixtures/job_posting_test_base
     # Drupal CMS moderates every content type with Basic editorial, and content
     # moderation refuses node update access (which the Canvas tab needs) to a
     # role with no transition. Give the test roles that edit campaigns the two

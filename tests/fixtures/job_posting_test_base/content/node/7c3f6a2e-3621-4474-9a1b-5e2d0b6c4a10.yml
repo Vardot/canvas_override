@@ -1,0 +1,17 @@
+_meta:
+  version: '1.0'
+  entity_type: node
+  uuid: 7c3f6a2e-3621-4474-9a1b-5e2d0b6c4a10
+  bundle: job_posting
+  default_langcode: en
+default:
+  status:
+    -
+      value: true
+  title:
+    -
+      value: 'Senior Drupal Developer (Amman or remote)'
+  path:
+    -
+      alias: /careers/senior-drupal-developer
+      langcode: en

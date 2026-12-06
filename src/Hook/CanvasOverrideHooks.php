@@ -8,7 +8,6 @@ use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas_override\CanvasOverrideServiceProvider;
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Access\CsrfTokenGenerator;
-use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Asset\AttachedAssetsInterface;
 use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Cache\RefinableCacheableDependencyInterface;
@@ -475,49 +474,6 @@ class CanvasOverrideHooks {
         // Restore if current is empty but original has a value.
         if (empty($current_value) && !empty($original_value)) {
           $node->set($field_name, $original_value);
-        }
-      }
-    }
-  }
-
-  /**
-   * Implements hook_entity_bundle_field_info_alter().
-   *
-   * Removes the NotNull constraint from required fields during Canvas API
-   * requests for canvas_override-enabled node types. This prevents validation
-   * failures for required fields that are not being edited in Canvas Override.
-   */
-  #[Hook('entity_bundle_field_info_alter')]
-  public function entityBundleFieldInfoAlter(array &$fields, EntityTypeInterface $entity_type, ?string $bundle): void {
-    if ($entity_type->id() !== 'node') {
-      return;
-    }
-
-    if (!\str_starts_with((string) $this->routeMatch->getRouteName(), 'canvas.api.')) {
-      return;
-    }
-
-    $node_type = $this->entityTypeManager->getStorage('node_type')->load($bundle);
-    if (!$node_type instanceof NodeTypeInterface) {
-      return;
-    }
-    if (!$node_type->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
-      return;
-    }
-
-    // Fields that should retain their constraints (being edited in Canvas).
-    $preserved_fields = ['title', CANVAS_OVERRIDE_FIELD_NAME];
-
-    foreach ($fields as $field_name => $field) {
-      if (in_array($field_name, $preserved_fields, TRUE)) {
-        continue;
-      }
-      // Remove NotNull constraint from fields not being edited in Canvas Override.
-      if ($field instanceof FieldConfig) {
-        $constraints = $field->getConstraints();
-        if (isset($constraints['NotNull'])) {
-          unset($constraints['NotNull']);
-          $field->setConstraints($constraints);
         }
       }
     }

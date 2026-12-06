@@ -58,8 +58,8 @@ Canvas Override edits only the layout and title. Other required fields are not
 present in the Canvas editor form. The module includes multiple safeguards to
 prevent validation failures:
 
-- Removes NotNull constraints from non-layout fields during Canvas API
-  requests.
+- Skips the "not null" check on configurable fields Canvas does not show,
+  during Canvas API requests only. The node edit form still requires them.
 - Restores required field values from the database before validation.
 - Restores field values before content save.
 
