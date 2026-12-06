@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\Tests\canvas_override\Unit;
+
+use Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader;
+use Drupal\Core\Entity\EntityFieldManagerInterface;
+use Drupal\Core\Entity\EntityStorageInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\node\NodeInterface;
+use Drupal\node\NodeTypeInterface;
+use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\Group;
+
+/**
+ * Tests which component tree field the Canvas editor edits.
+ *
+ * @coversDefaultClass \Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader
+ * @group canvas_override
+ */
+#[Group('canvas_override')]
+class CanvasOverrideComponentTreeLoaderTest extends UnitTestCase {
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+    require_once dirname(__DIR__, 3) . '/canvas_override.module';
+  }
+
+  /**
+   * Builds the loader for a bundle with the given component tree fields.
+   *
+   * @param string[] $field_map_order
+   *   The component tree fields of the bundle, in field map order.
+   */
+  protected function createLoader(array $field_map_order): CanvasOverrideComponentTreeLoader {
+    $node_type = $this->createMock(NodeTypeInterface::class);
+    $node_type->method('getThirdPartySetting')
+      ->with('canvas_override', 'enabled', FALSE)
+      ->willReturn(TRUE);
+
+    $node_type_storage = $this->createMock(EntityStorageInterface::class);
+    $node_type_storage->method('load')->with('press_release')->willReturn($node_type);
+
+    $entity_type_manager = $this->createMock(EntityTypeManagerInterface::class);
+    $entity_type_manager->method('getStorage')->with('node_type')->willReturn($node_type_storage);
+
+    $map = [];
+    foreach ($field_map_order as $field_name) {
+      $map['node'][$field_name] = [
+        'type' => 'component_tree',
+        'bundles' => ['press_release' => 'press_release'],
+      ];
+    }
+    $entity_field_manager = $this->createMock(EntityFieldManagerInterface::class);
+    $entity_field_manager->method('getFieldMapByFieldType')->willReturn($map);
+
+    return new CanvasOverrideComponentTreeLoader(
+      $entity_field_manager,
+      $this->createMock(ModuleHandlerInterface::class),
+      $entity_type_manager,
+    );
+  }
+
+  /**
+   * Builds a press release node that has the given fields.
+   *
+   * @param string[] $fields
+   *   The field names the node has.
+   */
+  protected function createNode(array $fields): NodeInterface {
+    $node = $this->createMock(NodeInterface::class);
+    $node->method('bundle')->willReturn('press_release');
+    $node->method('getEntityTypeId')->willReturn('node');
+    $node->method('hasField')->willReturnCallback(
+      static fn (string $field_name): bool => \in_array($field_name, $fields, TRUE)
+    );
+    return $node;
+  }
+
+  /**
+   * The editor edits field_canvas_layout even when another field comes first.
+   *
+   * @covers ::getCanvasFieldName
+   */
+  public function testPrefersCanvasOverrideField(): void {
+    $fields = ['field_canvas_components', 'field_canvas_layout'];
+    $loader = $this->createLoader($fields);
+
+    $this->assertSame('field_canvas_layout', $loader->getCanvasFieldName($this->createNode($fields)));
+  }
+
+  /**
+   * A bundle without field_canvas_layout keeps the field map fallback.
+   *
+   * @covers ::getCanvasFieldName
+   */
+  public function testFallsBackToFieldMap(): void {
+    $loader = $this->createLoader(['field_canvas_components']);
+
+    $this->assertSame('field_canvas_components', $loader->getCanvasFieldName($this->createNode(['field_canvas_components'])));
+  }
+
+}

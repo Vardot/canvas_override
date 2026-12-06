@@ -65,8 +65,9 @@ Extends Canvas's `ComponentTreeLoader` to support per-content layouts.
 
 **`getCanvasFieldName(FieldableEntityInterface $entity): ?string`**
 
-For Canvas Override-enabled nodes, returns the component_tree field name.
-Falls back to parent behavior for other entities.
+For Canvas Override-enabled nodes, returns `field_canvas_layout`, even when the
+bundle has another component_tree field. Falls back to parent behavior for
+other entities.
 
 **`load(FieldableEntityInterface $entity): ComponentTreeItemList`**
 

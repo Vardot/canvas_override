@@ -83,6 +83,11 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
     if ($entity instanceof NodeInterface) {
       $node_type = $this->entityTypeManager->getStorage('node_type')->load($entity->bundle());
       if ($node_type && $node_type->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
+        // The page renders field_canvas_layout, so the editor must edit it,
+        // even when the bundle has another component tree field.
+        if ($entity->hasField(CANVAS_OVERRIDE_FIELD_NAME)) {
+          return CANVAS_OVERRIDE_FIELD_NAME;
+        }
         $map = $this->entityFieldManager->getFieldMapByFieldType(ComponentTreeItem::PLUGIN_ID);
         foreach ($map[$entity->getEntityTypeId()] ?? [] as $field_name => $info) {
           if (\in_array($entity->bundle(), $info['bundles'], TRUE)) {

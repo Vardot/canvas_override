@@ -32,7 +32,8 @@ allows nodes to be treated as valid canvas entities.
 **`CanvasOverrideComponentTreeLoader`** extends Canvas's `ComponentTreeLoader`:
 
 - **`getCanvasFieldName(entity)`**: For Canvas Override-enabled nodes, returns
-  the component_tree field name. Bypasses the upstream restriction that only
+  `field_canvas_layout` (or the bundle's only component_tree field when it has
+  no `field_canvas_layout`). Bypasses the upstream restriction that only
   allows ContentTemplate entities.
 - **`load(entity)`**: When a node's canvas field is empty (first editor open),
   copies the ContentTemplate default components into the node's own field.
