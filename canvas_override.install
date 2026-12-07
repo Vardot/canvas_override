@@ -18,4 +18,7 @@ function canvas_override_uninstall(): void {
       $node_type->save();
     }
   }
+
+  // Drop the record of slots that templates stopped exposing.
+  \Drupal::state()->delete('canvas_override.former_exposed_slots');
 }

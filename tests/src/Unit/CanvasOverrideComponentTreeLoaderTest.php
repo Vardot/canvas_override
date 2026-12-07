@@ -305,4 +305,51 @@ class CanvasOverrideComponentTreeLoaderTest extends UnitTestCase {
     $this->assertTrue($item_list->isEmpty());
   }
 
+  /**
+   * Slot content holds no template component; a copied layout does.
+   *
+   * @covers ::isSlotContent
+   */
+  public function testIsSlotContent(): void {
+    $template_uuids = ['t-branding', 't-slot'];
+    $this->assertTrue(CanvasOverrideComponentTreeLoader::isSlotContent([
+      self::item('own-root'),
+      self::item('own-nested', 'own-root', 'content'),
+    ], $template_uuids));
+    $this->assertFalse(CanvasOverrideComponentTreeLoader::isSlotContent([
+      self::item('t-branding'),
+      self::item('own-root'),
+    ], $template_uuids));
+    $this->assertFalse(CanvasOverrideComponentTreeLoader::isSlotContent([], $template_uuids));
+  }
+
+  /**
+   * Slot content goes into the slot, or after the template without it.
+   *
+   * @covers ::mergeSlotContent
+   */
+  public function testMergeSlotContent(): void {
+    $template = [self::item('t-branding'), self::item('t-slot')];
+    $stored = [
+      self::item('t-branding', content: 'stale copy'),
+      self::item('own-root', content: 'own'),
+      self::item('own-nested', 'own-root', 'content', 'nested'),
+    ];
+
+    $this->assertSame([
+      self::item('t-branding'),
+      self::item('t-slot'),
+      self::item('own-root', 't-slot', 'content', 'own'),
+      self::item('own-nested', 'own-root', 'content', 'nested'),
+    ], CanvasOverrideComponentTreeLoader::mergeSlotContent($template, $stored, 't-slot', 'content'));
+
+    // The component that held the slot was removed with the slot: the content
+    // goes after the template's own components instead of being lost.
+    $this->assertSame([
+      self::item('t-branding'),
+      self::item('own-root', content: 'own'),
+      self::item('own-nested', 'own-root', 'content', 'nested'),
+    ], CanvasOverrideComponentTreeLoader::mergeSlotContent([self::item('t-branding')], $stored, 't-slot', 'content'));
+  }
+
 }

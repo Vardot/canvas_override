@@ -74,6 +74,12 @@ of the template components. Those copies are not shown in the editor or on the
 page; the content item's own components are kept and shown in the exposed
 slot.
 
+If the exposed slot is removed from the ContentTemplate later, content items
+that hold only their own slot content keep showing it inside the template: in
+the component that held the slot, or after the template's components when that
+component was removed too. Content items whose layout holds copies of the
+template components show their own full layout, as without an exposed slot.
+
 ## Editing Workflow
 
 ### Step 1: Open the Canvas Tab

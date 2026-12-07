@@ -9,6 +9,7 @@ use Drupal\canvas\Entity\ComponentTreeEntityInterface;
 use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItem;
 use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItemList;
 use Drupal\canvas\Storage\ComponentTreeLoader;
+use Drupal\canvas_override\Hook\CanvasOverrideHooks;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
@@ -90,6 +91,24 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
         }
       }
       return $item;
+    }
+
+    // A tree stored while the template exposed a slot holds slot content only.
+    // The page renders it in the slot the template used to expose, so the
+    // editor shows the same merged tree; saving it stores a full layout.
+    // @see \Drupal\canvas_override\Hook\CanvasOverrideHooks::slotFor()
+    if (!$item->isEmpty() && $template->status()) {
+      $former = \Drupal::state()->get(CanvasOverrideHooks::FORMER_EXPOSED_SLOTS_STATE, [])[$template->id()] ?? NULL;
+      $stored = $item->getValue();
+      if (\is_array($former) && self::isSlotContent($stored, self::templateUuids($template, $entity))) {
+        $item->setValue(self::mergeSlotContent(
+          $template->getComponentTree($entity)->getValue(),
+          $stored,
+          $former['component_uuid'] ?? NULL,
+          $former['slot_name'] ?? NULL,
+        ));
+        return $item;
+      }
     }
 
     // Seed from ContentTemplate only when the per-entity field is truly empty.
@@ -298,6 +317,69 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
       $own[] = $item;
     }
     return $own;
+  }
+
+  /**
+   * Whether a stored tree is slot content rather than a copied layout.
+   *
+   * A layout copied from the template always holds template components. A
+   * tree holding none of them was stored while the template exposed a slot.
+   *
+   * @param array<int, array<string, mixed>> $stored
+   *   The stored component tree items.
+   * @param string[] $template_uuids
+   *   The component instance UUIDs of the template.
+   *
+   * @return bool
+   *   TRUE when the tree is not empty and holds no template component.
+   */
+  public static function isSlotContent(array $stored, array $template_uuids): bool {
+    if ($stored === []) {
+      return FALSE;
+    }
+    return \array_intersect(\array_column($stored, 'uuid'), $template_uuids) === [];
+  }
+
+  /**
+   * Places a stored per-entity tree in a slot of the template's tree.
+   *
+   * Stored copies of template components are left out (see
+   * ::perContentSlotItems()). The per-entity root items go into the given slot
+   * of the given template component, or after the template's own components
+   * when that component is not in the template (any more).
+   *
+   * @param array<int, array<string, mixed>> $template_items
+   *   The template's component tree items.
+   * @param array<int, array<string, mixed>> $stored
+   *   The stored per-entity component tree items.
+   * @param string|null $parent_uuid
+   *   The UUID of the template component holding the slot.
+   * @param string|null $slot
+   *   The slot name.
+   *
+   * @return array<int, array<string, mixed>>
+   *   The merged component tree items.
+   */
+  public static function mergeSlotContent(array $template_items, array $stored, ?string $parent_uuid, ?string $slot): array {
+    $existing_uuids = \array_column($template_items, 'uuid');
+    if (!\in_array($parent_uuid, $existing_uuids, TRUE)) {
+      $parent_uuid = NULL;
+      $slot = NULL;
+    }
+
+    $merged = $template_items;
+    foreach (self::perContentSlotItems($stored, $existing_uuids) as $value) {
+      if (\in_array($value['uuid'], $existing_uuids, TRUE)) {
+        continue;
+      }
+      if (($value['parent_uuid'] ?? NULL) === NULL || ($value['parent_uuid'] ?? '') === '') {
+        $value['parent_uuid'] = $parent_uuid;
+        $value['slot'] = $slot;
+      }
+      $merged[] = $value;
+      $existing_uuids[] = $value['uuid'];
+    }
+    return $merged;
   }
 
   /**

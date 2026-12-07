@@ -98,6 +98,16 @@ Canvas updates (and auto-saves) a tree before serving it to the editor. Runs on
 a detached copy of the field. `nodePresave()` also counts a copy of the updated
 template tree as unchanged.
 
+**`isSlotContent(array $stored, array $template_uuids): bool`** and
+**`mergeSlotContent(array $template_items, array $stored, ?string $parent_uuid, ?string $slot): array`**
+
+Static. A stored tree with none of the template's components was stored for an
+exposed slot. `mergeSlotContent()` places such a tree in the given slot of the
+template (or after the template's components when the slot's component is
+gone); the node page uses it for the exposed slot, and for the slot a template
+exposed before it was removed, which `CanvasOverrideHooks` keeps in the
+`canvas_override.former_exposed_slots` state entry.
+
 **`perContentSlotItems(array $items, array $template_uuids): array`**
 
 Static. Drops items whose UUID is a template component and moves their direct
