@@ -416,7 +416,10 @@ When(
         const el = document.querySelector(s);
         if (el) el.click();
       }, sel);
-      await waitForPageLoad(this.page, this.minWaitTime && this.minWaitTime.page);
+      await waitForPageLoad(
+        this.page,
+        this.minWaitTime && this.minWaitTime.page,
+      );
     }, `Could not reset the Canvas layout (${choice})`);
   },
 );
@@ -1052,6 +1055,49 @@ When(
         this.page.getByTestId('canvas-publish-review'),
       ).toContainText(/Review \d+ change/, { timeout: 30000 });
     }, `Could not change the content title in the Canvas editor to "${title}"`);
+  },
+);
+
+/**
+ * Create a Canvas page and move the open Canvas editor to it in the app.
+ *
+ * The editor is a single-page app: this changes its route the way its own
+ * Pages panel does, without loading a new page from the server.
+ *
+ * Example: When I move inside the Canvas editor to a new Canvas page
+ */
+When(
+  /^(?:I |we )?move inside the Canvas editor to a new Canvas page$/,
+  { timeout: 90 * 1000 },
+  async function () {
+    await attempt(async () => {
+      const id = await this.page.evaluate(async () => {
+        const token = await (await fetch('/session/token')).text();
+        const response = await fetch('/canvas/api/v0/content/canvas_page', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': token,
+          },
+          body: '{}',
+        });
+        if (response.status !== 201) {
+          throw new Error(`Canvas page create returned ${response.status}`);
+        }
+        return (await response.json()).entity_id;
+      });
+      await this.page.evaluate((pageId) => {
+        window.history.pushState(
+          {},
+          '',
+          `/canvas/editor/canvas_page/${pageId}`,
+        );
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      }, id);
+      await this.page.waitForURL(/\/canvas\/editor\/canvas_page\/\d+/, {
+        timeout: 15000,
+      });
+    }, 'Could not move inside the Canvas editor to a new Canvas page');
   },
 );
 

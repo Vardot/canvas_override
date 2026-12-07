@@ -118,7 +118,9 @@ The Page data panel itself stays, without its tab label. When no component is
 selected it shows the **title** and the **menu settings**, which you can change
 and publish from the editor, and the publishing information (status, last
 saved, author). When
-a component is selected, the panel shows that component's settings.
+a component is selected, the panel shows that component's settings. The tab
+label is hidden only for the content item the editor was opened on: moving to
+a Canvas page from inside the editor shows it again, as Canvas does.
 
 To update field values:
 

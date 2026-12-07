@@ -33,6 +33,17 @@ Feature: Canvas Override - per-content Canvas editor
     And the "canvas page data body field" element should have a count of 0
     And the "canvas page data panel" element should be hidden
 
+  @canvas-override @editor @page-data
+  Scenario: The Page data tab label comes back on a Canvas page opened from the editor
+    # The tab label is hidden only for the Canvas Override node the editor was
+    # loaded for. Moving to a Canvas page inside the editor shows it again.
+    Given I am on the Canvas Override test content
+    When I click the "node canvas override tab" element
+    Then the "canvas primary panel" element should be attached within 30 seconds
+    And the "canvas page data panel" element should be hidden
+    When I move inside the Canvas editor to a new Canvas page
+    Then the "canvas page data panel" element should be visible within 30 seconds
+
   @canvas-override @editor @props
   Scenario: Editing a component's props saves without a server error
     # Smoke cover for the editor's save path: changing component settings must

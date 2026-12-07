@@ -19,10 +19,21 @@
   const HIDDEN_CLASS = 'canvas-override-hidden';
 
   /**
+   * The editor path of the Canvas Override node the editor was loaded for.
+   *
+   * The editor is a single-page app: moving to a Canvas page or another
+   * content item from inside it changes the path without a new request, so
+   * the boot-time setting only describes this path.
+   *
+   * @type {string|null}
+   */
+  let bootPath = null;
+
+  /**
    * Whether the Page data tab label should be hidden for this request.
    *
    * @return {boolean}
-   *   TRUE when the editor is showing a Canvas Override enabled node.
+   *   TRUE when the editor was loaded for a Canvas Override enabled node.
    */
   function shouldHide() {
     return (
@@ -32,9 +43,53 @@
   }
 
   /**
+   * Returns the editor path of a node, without a selected component.
+   *
+   * @param {string} path
+   *   A path such as /canvas/editor/node/5/component/UUID.
+   *
+   * @return {string|null}
+   *   The path up to the node ID, or NULL when the path is not a node editor.
+   */
+  function nodeEditorPath(path) {
+    const match = path.match(/^(.*\/canvas\/editor\/node\/\d+)(\/|$)/);
+    return match ? match[1] : null;
+  }
+
+  /**
+   * Whether the editor still shows the node it was loaded for.
+   *
+   * @return {boolean}
+   *   TRUE while the current path is the boot node's editor path.
+   */
+  function onBootNode() {
+    return (
+      bootPath !== null && nodeEditorPath(window.location.pathname) === bootPath
+    );
+  }
+
+  /**
+   * Shows the Page data tab label again after leaving the boot node.
+   */
+  function showPageData() {
+    document
+      .querySelectorAll(`${TRIGGER}.${HIDDEN_CLASS}`)
+      .forEach((trigger) => {
+        trigger.classList.remove(HIDDEN_CLASS);
+        trigger.removeAttribute('hidden');
+      });
+  }
+
+  /**
    * Hides the Page data tab label and moves to the next tab when there is one.
+   *
+   * Away from the boot node the label is shown, as Canvas would show it.
    */
   function hidePageData() {
+    if (!onBootNode()) {
+      showPageData();
+      return;
+    }
     document.querySelectorAll(TRIGGER).forEach((trigger) => {
       trigger.classList.add(HIDDEN_CLASS);
       trigger.setAttribute('hidden', 'hidden');
@@ -61,6 +116,9 @@
     attach(context) {
       if (!shouldHide()) {
         return;
+      }
+      if (bootPath === null) {
+        bootPath = nodeEditorPath(window.location.pathname);
       }
 
       // The editor renders after this behaviour runs and re-renders as the
