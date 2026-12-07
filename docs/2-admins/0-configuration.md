@@ -24,8 +24,13 @@ automatically:
 1. Creates a `field_canvas_layout` field (type: `component_tree`) on the
    content type if it does not already exist.
 2. Locks the field so it cannot be deleted through the UI.
-3. Configures the `full` and `default` view displays to render the field using
-   the `canvas_naive_render_sdc_tree` formatter.
+3. Adds the field to the `full` and `default` view displays that already exist,
+   using the `canvas_naive_render_sdc_tree` formatter. No display is created: a
+   new `full` display would hide the fields the full view shows through
+   `default`.
+   Older versions did create it. If the full view now hides fields, untick
+   **Full content** under **Manage display > Custom display settings** for the
+   content type so the full view uses `default` again.
 4. Generates a dynamic permission: "Use Canvas Override for [content type]".
 
 No manual field creation or display configuration is needed.

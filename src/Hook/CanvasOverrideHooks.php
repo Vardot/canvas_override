@@ -967,12 +967,14 @@ class CanvasOverrideHooks {
       ])->save();
     }
 
-    /** @var \Drupal\Core\Entity\EntityDisplayRepositoryInterface $display_repo */
-    $display_repo = \Drupal::service('entity_display.repository');
-
+    // Only displays that exist get the field. Creating a "full" display would
+    // stop the full view falling back to "default" and hide every field the
+    // new display does not list; the page renders the layout from the field
+    // either way.
+    $display_storage = \Drupal::entityTypeManager()->getStorage('entity_view_display');
     foreach (['full', 'default'] as $view_mode) {
-      $display = $display_repo->getViewDisplay('node', $bundle, $view_mode);
-      if (!$display->getComponent($field_name)) {
+      $display = $display_storage->load("node.$bundle.$view_mode");
+      if ($display instanceof EntityViewDisplayInterface && !$display->getComponent($field_name)) {
         $display->setComponent($field_name, [
           'label' => 'hidden',
           'type' => 'canvas_naive_render_sdc_tree',
