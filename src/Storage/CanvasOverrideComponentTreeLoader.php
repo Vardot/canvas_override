@@ -121,6 +121,126 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
   }
 
   /**
+   * Whether a stored tree is an unchanged copy of a template's tree.
+   *
+   * The editor starts a content item without a per-content layout from a copy
+   * of its content template (see ::load()). Saving that copy unchanged would
+   * freeze the template into the item, so callers drop it instead. Differences
+   * that come only from storage are ignored: inputs stored as JSON, and an
+   * empty parent, slot or label. Component UUIDs are compared by position, not
+   * by value, because a copy seeded for one content item may carry UUIDs of
+   * its own: a component and its parent must sit at the same place in both
+   * trees.
+   *
+   * @param array<int, array<string, mixed>> $stored
+   *   The stored component tree items, as ComponentTreeItemList::getValue()
+   *   returns them.
+   * @param array<int, array<string, mixed>> $template
+   *   The template's component tree items.
+   *
+   * @return bool
+   *   TRUE when both trees hold the same components, in the same order, with
+   *   the same inputs.
+   */
+  public static function isTemplateCopy(array $stored, array $template): bool {
+    if ($stored === [] || \count($stored) !== \count($template)) {
+      return FALSE;
+    }
+    return self::normalizeTree($stored) === self::normalizeTree($template);
+  }
+
+  /**
+   * Normalizes a component tree for comparison.
+   *
+   * Each component UUID, and each parent UUID that points at a component of
+   * the tree, is replaced by that component's position in the tree.
+   *
+   * @param array<int, array<string, mixed>> $items
+   *   Component tree items.
+   *
+   * @return array<int, array<string, mixed>>
+   *   The normalized items.
+   */
+  private static function normalizeTree(array $items): array {
+    $items = \array_values($items);
+    $positions = [];
+    foreach ($items as $delta => $item) {
+      if (\is_string($item['uuid'] ?? NULL)) {
+        $positions[$item['uuid']] = $delta;
+      }
+    }
+    return \array_map(static fn (array $item): array => self::normalizeTreeItem($item, $positions), $items);
+  }
+
+  /**
+   * Returns tree items with their component instances updated.
+   *
+   * Canvas updates outdated component versions in a tree before it serves it
+   * to the editor, and auto-saves the result. A copy of a template with
+   * outdated components therefore holds newer versions than the template, and
+   * still is an unchanged copy. The update runs on a detached copy of the
+   * field, so neither the field nor its entity is changed.
+   *
+   * @param \Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItemList $field
+   *   The component tree field the items belong in.
+   * @param array<int, array<string, mixed>> $items
+   *   The component tree items.
+   *
+   * @return array<int, array<string, mixed>>
+   *   The items, updated as Canvas would update them.
+   *
+   * @see \Drupal\canvas\Controller\ApiLayoutController::buildRegion()
+   */
+  public static function updatedTreeItems(ComponentTreeItemList $field, array $items): array {
+    $copy = clone $field;
+    $copy->setContext(NULL, NULL);
+    $copy->setValue($items);
+    \Drupal::service('Drupal\canvas\ComponentSource\ComponentSourceManager')->updateComponentInstances($copy);
+    return $copy->getValue();
+  }
+
+  /**
+   * Normalizes a component tree item for comparison.
+   *
+   * @param array<string, mixed> $item
+   *   A component tree item.
+   * @param array<string, int> $positions
+   *   The position of each component in the tree, keyed by its UUID.
+   *
+   * @return array<string, mixed>
+   *   The item's identifying values, with inputs decoded and sorted by key,
+   *   and component UUIDs replaced by their position in the tree.
+   */
+  private static function normalizeTreeItem(array $item, array $positions): array {
+    $inputs = $item['inputs'] ?? [];
+    if (\is_string($inputs)) {
+      $inputs = \json_decode($inputs, TRUE) ?? [];
+    }
+    $sort = static function (mixed $value) use (&$sort): mixed {
+      if (!\is_array($value)) {
+        return $value;
+      }
+      \ksort($value);
+      return \array_map($sort, $value);
+    };
+    $uuid = $item['uuid'] ?? NULL;
+    $normalized = [
+      'uuid' => \is_string($uuid) && isset($positions[$uuid]) ? $positions[$uuid] : $uuid,
+      'component_id' => $item['component_id'] ?? NULL,
+      'component_version' => $item['component_version'] ?? NULL,
+      'inputs' => $sort($inputs),
+    ];
+    foreach (['parent_uuid', 'slot', 'label'] as $key) {
+      $normalized[$key] = ($item[$key] ?? '') === '' ? NULL : $item[$key];
+    }
+    $parent = $normalized['parent_uuid'];
+    if (\is_string($parent) && isset($positions[$parent])) {
+      $normalized['parent_uuid'] = $positions[$parent];
+    }
+    return $normalized;
+  }
+
+  /**
    * Returns the UUIDs of a template's components.
    *
    * @return string[]

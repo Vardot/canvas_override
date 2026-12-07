@@ -170,4 +170,78 @@ class CanvasOverrideComponentTreeLoaderTest extends UnitTestCase {
     $this->assertSame([], CanvasOverrideComponentTreeLoader::perContentSlotItems([], ['t-slot']));
   }
 
+  /**
+   * Tests recognising an unchanged copy of the template tree.
+   *
+   * @covers ::isTemplateCopy
+   */
+  public function testIsTemplateCopy(): void {
+    $template = [
+      [
+        'uuid' => 't-1',
+        'component_id' => 'sdc.theme.heading',
+        'component_version' => 'abc',
+        'inputs' => ['text' => 'Hello', 'level' => ['value' => 2, 'tag' => 'h2']],
+      ],
+      [
+        'uuid' => 't-2',
+        'component_id' => 'sdc.theme.text',
+        'component_version' => 'def',
+        'parent_uuid' => 't-1',
+        'slot' => 'content',
+        'inputs' => ['body' => 'World'],
+      ],
+    ];
+    // The same tree as Canvas stores it on the content item: inputs as JSON
+    // with another key order, and an empty parent, slot and label.
+    $stored = [
+      [
+        'parent_uuid' => NULL,
+        'slot' => NULL,
+        'uuid' => 't-1',
+        'component_id' => 'sdc.theme.heading',
+        'component_version' => 'abc',
+        'inputs' => '{"level":{"tag":"h2","value":2},"text":"Hello"}',
+        'label' => NULL,
+      ],
+      [
+        'parent_uuid' => 't-1',
+        'slot' => 'content',
+        'uuid' => 't-2',
+        'component_id' => 'sdc.theme.text',
+        'component_version' => 'def',
+        'inputs' => '{"body":"World"}',
+        'label' => '',
+      ],
+    ];
+    $this->assertTrue(CanvasOverrideComponentTreeLoader::isTemplateCopy($stored, $template));
+
+    $changed = $stored;
+    $changed[1]['inputs'] = '{"body":"Per-content text"}';
+    $this->assertFalse(CanvasOverrideComponentTreeLoader::isTemplateCopy($changed, $template));
+
+    $reordered = [$stored[1], $stored[0]];
+    $this->assertFalse(CanvasOverrideComponentTreeLoader::isTemplateCopy($reordered, $template));
+
+    $labelled = $stored;
+    $labelled[0]['label'] = 'Main heading';
+    $this->assertFalse(CanvasOverrideComponentTreeLoader::isTemplateCopy($labelled, $template));
+
+    $this->assertFalse(CanvasOverrideComponentTreeLoader::isTemplateCopy([$stored[0]], $template));
+    $this->assertFalse(CanvasOverrideComponentTreeLoader::isTemplateCopy([], []));
+
+    // A copy seeded for one content item carries UUIDs of its own, and its
+    // child still points at its own parent.
+    $seeded = $stored;
+    $seeded[0]['uuid'] = 'n-1';
+    $seeded[1]['uuid'] = 'n-2';
+    $seeded[1]['parent_uuid'] = 'n-1';
+    $this->assertTrue(CanvasOverrideComponentTreeLoader::isTemplateCopy($seeded, $template));
+
+    // The same components under another parent are a change.
+    $moved = $seeded;
+    $moved[1]['parent_uuid'] = 'n-2';
+    $this->assertFalse(CanvasOverrideComponentTreeLoader::isTemplateCopy($moved, $template));
+  }
+
 }

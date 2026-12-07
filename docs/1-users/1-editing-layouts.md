@@ -50,6 +50,13 @@ From here you can:
 Changes are saved to the content item's own `field_canvas_layout` field and do
 **not** affect the ContentTemplate default or other content items.
 
+The copy is only a starting point. If you publish without changing the layout,
+for example after changing only the title, nothing is stored and the content
+item keeps following the ContentTemplate, including later changes to it. The
+same applies when you delete every component and publish: an empty layout means
+the content item uses the ContentTemplate, and the editor shows the template's
+components again the next time it opens.
+
 ### Content templates with an exposed slot
 
 When the content type's ContentTemplate exposes a slot, the page always shows

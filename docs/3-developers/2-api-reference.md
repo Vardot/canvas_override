@@ -80,6 +80,22 @@ copied and the tree holds only the node's own slot content: stored copies of
 template components are left out (in memory; the next save from the editor
 stores the cleaned tree).
 
+**`isTemplateCopy(array $stored, array $template): bool`**
+
+Static. Whether a stored tree is an unchanged copy of the template tree,
+ignoring storage-only differences (inputs stored as JSON, an empty parent, slot
+or label). `CanvasOverrideHooks::nodePresave()` empties `field_canvas_layout`
+when it holds such a copy on a save from the Canvas API, so the copy the editor
+starts from is never stored unchanged and the node keeps following its enabled
+ContentTemplate.
+
+**`updatedTreeItems(ComponentTreeItemList $field, array $items): array`**
+
+Static. Returns the items with outdated component versions updated, the way
+Canvas updates (and auto-saves) a tree before serving it to the editor. Runs on
+a detached copy of the field. `nodePresave()` also counts a copy of the updated
+template tree as unchanged.
+
 **`perContentSlotItems(array $items, array $template_uuids): array`**
 
 Static. Drops items whose UUID is a template component and moves their direct

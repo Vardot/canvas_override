@@ -38,7 +38,9 @@ allows nodes to be treated as valid canvas entities.
 - **`load(entity)`**: When a node's canvas field is empty (first editor open),
   copies the ContentTemplate default components into the node's own field.
   This avoids returning a dangling `ComponentTreeItemList` that causes 500
-  errors with `content_moderation`. When the ContentTemplate has an exposed
+  errors with `content_moderation`. The copy is a starting point only: a save
+  from the Canvas API that leaves it unchanged stores an empty field instead
+  (`isTemplateCopy()` in `nodePresave()`). When the ContentTemplate has an exposed
   slot, nothing is copied: the page always renders the template's own
   components, so the field holds only the node's slot content. Copies of
   template components stored by earlier versions are left out of the tree

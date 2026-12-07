@@ -548,6 +548,8 @@ class CanvasOverrideHooks {
       return;
     }
 
+    $this->dropUnchangedTemplateCopy($node);
+
     // If the node is new, nothing to restore.
     if ($node->isNew()) {
       return;
@@ -583,6 +585,44 @@ class CanvasOverrideHooks {
         if (empty($current_value) && !empty($original_value)) {
           $node->set($field_name, $original_value);
         }
+      }
+    }
+  }
+
+  /**
+   * Empties field_canvas_layout where it holds an unchanged template copy.
+   *
+   * The editor starts a content item without a per-content layout from a copy
+   * of its content template, and every save from the Canvas API would persist
+   * that copy: a title-only change, or publishing an empty layout, would freeze
+   * the template into the item, which then stops following it. An empty field
+   * renders the content template, so the page is the same either way.
+   *
+   * @see \Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader::load()
+   */
+  private function dropUnchangedTemplateCopy(NodeInterface $node): void {
+    if (!$node->hasField(CANVAS_OVERRIDE_FIELD_NAME)) {
+      return;
+    }
+
+    foreach (\array_keys($node->getTranslationLanguages()) as $langcode) {
+      $translation = $node->getTranslation($langcode);
+      $field = $translation->get(CANVAS_OVERRIDE_FIELD_NAME);
+      if ($field->isEmpty()) {
+        continue;
+      }
+      // A disabled template does not render, so the stored tree is what the
+      // page shows; an exposed-slot template never seeds a copy.
+      $template = ContentTemplate::loadForEntity($translation, 'full');
+      if (!$template instanceof ContentTemplate
+        || !$template->status()
+        || CanvasOverrideComponentTreeLoader::hasExposedSlot($template)) {
+        continue;
+      }
+      $template_items = $template->getComponentTree($translation)->getValue();
+      if (CanvasOverrideComponentTreeLoader::isTemplateCopy($field->getValue(), $template_items)
+        || CanvasOverrideComponentTreeLoader::isTemplateCopy($field->getValue(), CanvasOverrideComponentTreeLoader::updatedTreeItems($field, $template_items))) {
+        $field->setValue([]);
       }
     }
   }
