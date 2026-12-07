@@ -124,8 +124,13 @@ async function setCanvasOverride(world, bundle, enable) {
     { on: enable, sel: checkboxSel },
   );
   // JS-click the submit button (sidesteps Gin's sticky form-actions overlay).
+  // Browser-side validation is skipped, so a required field from another
+  // module that is empty on this site cannot stop the post: the server
+  // validates the form either way and reports any error.
   await world.page.evaluate(
     (submit) => {
+      const form = document.querySelector('form.node-type-form');
+      if (form) form.noValidate = true;
       const b =
         document.querySelector(submit) ||
         [

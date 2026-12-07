@@ -6,6 +6,7 @@ namespace Drupal\canvas_override\Hook;
 
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas_override\CanvasOverrideServiceProvider;
+use Drupal\canvas_override\CanvasOverrideUninstallValidator;
 use Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader;
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Access\CsrfTokenGenerator;
@@ -270,7 +271,34 @@ class CanvasOverrideHooks {
       '#value' => $is_enabled,
     ];
 
+    $form['#validate'][] = [static::class, 'nodeTypeFormValidate'];
     $form['actions']['submit']['#submit'][] = [static::class, 'nodeTypeFormSubmit'];
+  }
+
+  /**
+   * Validation handler: keeps Canvas Override on while a slot is exposed.
+   *
+   * Canvas renders a content template with an exposed slot on content only
+   * through Canvas Override. Turning it off would give a 500 on every content
+   * item of the type, so refuse until the exposed slot is removed.
+   *
+   * @see \Drupal\canvas_override\CanvasOverrideUninstallValidator
+   */
+  public static function nodeTypeFormValidate(array &$form, FormStateInterface $form_state): void {
+    if (!$form_state->getValue('canvas_override_was_enabled') || $form_state->getValue('canvas_override_enabled')) {
+      return;
+    }
+
+    /** @var \Drupal\Core\Entity\EntityFormInterface $form_object */
+    $form_object = $form_state->getFormObject();
+    $ids = CanvasOverrideUninstallValidator::exposedSlotTemplateIds(\Drupal::configFactory(), (string) $form_object->getEntity()->id());
+    if ($ids === []) {
+      return;
+    }
+
+    $form_state->setErrorByName('canvas_override_enabled', \t('Canvas Override cannot be turned off while these content templates expose a slot: @templates. Canvas renders an exposed slot on content only with Canvas Override, so every content item of this type would fail to display. Remove the exposed slot first.', [
+      '@templates' => \implode(', ', $ids),
+    ]));
   }
 
   /**

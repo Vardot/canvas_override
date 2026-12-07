@@ -37,6 +37,13 @@ To disable Canvas Override on a content type:
 1. Uncheck the checkbox on the content type edit form.
 2. Save the content type.
 
+Canvas Override cannot be turned off while a content template of the content
+type exposes a slot: Canvas renders an exposed slot on content only with Canvas
+Override, so every content item of the type would fail to display. The form
+names the templates; remove their exposed slot first. For the same reason the
+module cannot be uninstalled while any content template for content exposes a
+slot.
+
 **What is preserved**: Existing per-content layouts are kept in the database
 but will no longer be used for rendering. The `field_canvas_layout` field
 remains on the content type (it is locked).

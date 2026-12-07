@@ -46,3 +46,14 @@ Feature: Canvas Override - content template with an exposed slot
     When I go to the "Exposed slot editor content" content
     Then I should see "SHARED TEMPLATE MESSAGE"
     And I should see "Powered by" in the "main" element
+
+  Scenario: Canvas Override stays on while the content template exposes a slot
+    # Regression guard for https://git.drupalcode.org/project/canvas_override/-/work_items/3639159
+    # Canvas renders an exposed slot on content only with Canvas Override, so
+    # turning it off used to give a 500 on every product.
+    When I disable Canvas Override on the "product_page" content type
+    Then I should see "Canvas Override cannot be turned off while these content templates expose a slot: node.product_page.full."
+    When I am on "/admin/structure/types/manage/product_page"
+    Then the "canvas override enable checkbox checked" element should have a count of 1
+    When I go to the "Exposed slot new content" content
+    Then I should see "SHARED TEMPLATE MESSAGE"

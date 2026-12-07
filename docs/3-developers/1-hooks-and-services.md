@@ -31,6 +31,15 @@ Canvas Override's key services, third-party settings, and how to extend them.
   has an exposed slot, copies nothing: the node's field holds only its own
   slot content, and stored copies of template components are left out.
 
+### CanvasOverrideUninstallValidator
+
+- **Tag**: `module_install.uninstall_validator`
+- **Purpose**: Refuses to uninstall Canvas Override while a content template
+  for content exposes a slot, since Canvas renders an exposed slot on content
+  only through this module's component tree loader. The content type form
+  applies the same rule to turning Canvas Override off for one content type
+  (`CanvasOverrideHooks::nodeTypeFormValidate()`).
+
 ### CanvasOverrideNodeViewBuilder
 
 - **Extends**: Canvas's `ContentTemplateAwareViewBuilder`

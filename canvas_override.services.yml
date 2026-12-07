@@ -17,6 +17,13 @@ services:
   Drupal\canvas_override\Hook\CanvasOverrideHooks:
     autowire: true
 
+  # Canvas renders a content template with an exposed slot on content only
+  # through Canvas Override, so refuse to uninstall while one exists.
+  Drupal\canvas_override\CanvasOverrideUninstallValidator:
+    arguments: ['@config.factory', '@string_translation']
+    tags:
+      - { name: module_install.uninstall_validator }
+
   # Register the inner (original) constraint validator for injection.
   canvas_override.inner_constraint_validator:
     class: Drupal\canvas\Plugin\Validation\Constraint\ComponentTreeMeetsRequirementsConstraintValidator
