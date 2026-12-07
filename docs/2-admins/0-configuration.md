@@ -30,6 +30,10 @@ automatically:
 
 No manual field creation or display configuration is needed.
 
+The layout renders in the **full** view mode only. Teasers, search results and
+other view modes never show it, even when they fall back to the `default`
+display.
+
 ### Disabling Canvas Override
 
 To disable Canvas Override on a content type:

@@ -91,12 +91,21 @@ class CanvasOverrideHooks {
       return;
     }
 
-    if (($build['#view_mode'] ?? NULL) !== 'full') {
-      return;
-    }
-
     $node_type = $this->entityTypeManager->getStorage('node_type')->load($entity->bundle());
-    if (!$node_type?->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
+    $enabled = (bool) $node_type?->getThirdPartySetting('canvas_override', 'enabled', FALSE);
+
+    // The per-content layout is a page layout for the full view only. The
+    // field may sit on the content type's displays (older versions added it
+    // to "default", which every view mode without a display falls back to),
+    // so drop it everywhere else, and everywhere once the setting is off. The
+    // build then depends on that setting.
+    if ($entity->hasField(CANVAS_OVERRIDE_FIELD_NAME) && $node_type instanceof NodeTypeInterface) {
+      CacheableMetadata::createFromRenderArray($build)
+        ->addCacheableDependency($node_type)
+        ->applyTo($build);
+    }
+    if (($build['#view_mode'] ?? NULL) !== 'full' || !$enabled) {
+      unset($build[CANVAS_OVERRIDE_FIELD_NAME]);
       return;
     }
 

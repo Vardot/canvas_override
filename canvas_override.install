@@ -8,9 +8,21 @@
 /**
  * Implements hook_uninstall().
  *
- * Cleans up third-party settings from all node types.
+ * Cleans up third-party settings from all node types, and removes the layout
+ * field from the node view displays: without this module nothing limits it to
+ * the full view, so it would render in every view mode. The field and its
+ * data are kept.
  */
 function canvas_override_uninstall(): void {
+  $displays = \Drupal::entityTypeManager()->getStorage('entity_view_display')->loadByProperties([
+    'targetEntityType' => 'node',
+  ]);
+  foreach ($displays as $display) {
+    if ($display->getComponent('field_canvas_layout')) {
+      $display->removeComponent('field_canvas_layout')->save();
+    }
+  }
+
   $node_types = \Drupal::entityTypeManager()->getStorage('node_type')->loadMultiple();
   foreach ($node_types as $node_type) {
     if ($node_type->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
