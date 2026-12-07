@@ -21,6 +21,19 @@ Canvas Override's key services, third-party settings, and how to extend them.
 - **Note**: The service ID must match the original class name for Drupal's
   `ClassResolver` to resolve it correctly.
 
+### CanvasOverrideNotNullConstraint
+
+- **Class**: `CanvasOverrideNotNullConstraint`, validated by
+  `CanvasOverrideNotNullConstraintValidator`
+- **Registered via**: `hook_validation_constraint_alter()`, run last. It puts
+  this class on the `NotNull` plugin definition and keeps the class it replaces
+  under the `canvas_override_inner_class` key.
+- **Purpose**: During `canvas.api.*` requests on a node of an enabled content
+  type, skips the NotNull check for configurable fields other than the title
+  and the layout. Everywhere else it hands the value to the validator of the
+  replaced class, so a module that swaps the NotNull constraint (for example
+  Auto Entity Label) keeps its behaviour.
+
 ### CanvasOverrideComponentTreeLoader
 
 - **Extends**: Canvas's `ComponentTreeLoader`

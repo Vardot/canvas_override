@@ -4,20 +4,29 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\canvas_override\Unit;
 
+use Drupal\canvas_override\Hook\CanvasOverrideHooks;
+use Drupal\canvas_override\Plugin\Validation\Constraint\CanvasOverrideNotNullConstraint;
 use Drupal\canvas_override\Plugin\Validation\Constraint\CanvasOverrideNotNullConstraintValidator;
+use Drupal\Core\Access\CsrfTokenGenerator;
+use Drupal\Core\DependencyInjection\ClassResolverInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\TypedData\ListInterface;
+use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\TypedData\TypedDataInterface;
+use Drupal\Core\Validation\ConstraintManager;
 use Drupal\Core\Validation\Plugin\Validation\Constraint\NotNullConstraint;
 use Drupal\node\NodeInterface;
 use Drupal\node\NodeTypeInterface;
+use Drupal\Tests\canvas_override\Unit\Stub\SwappedNotNullConstraint;
+use Drupal\Tests\canvas_override\Unit\Stub\SwappedNotNullConstraintValidator;
 use Drupal\Tests\UnitTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 use Symfony\Component\Validator\Violation\ConstraintViolationBuilderInterface;
 
@@ -49,6 +58,56 @@ class CanvasOverrideNotNullConstraintValidatorTest extends UnitTestCase {
    */
   #[DataProvider('providerValidate')]
   public function testValidate(string $route, string $field_name, bool $base_field, bool $enabled, int $violations): void {
+    $validator = $this->buildValidator($route, $field_name, $base_field, $enabled, $violations, NotNullConstraint::class);
+    $validator->validate(NULL, new CanvasOverrideNotNullConstraint());
+  }
+
+  /**
+   * A NotNull constraint swapped in by another module is still relaxed.
+   *
+   * Auto Entity Label replaces the NotNull plugin class. Outside a Canvas
+   * publish its validator runs; on one, the empty required field is allowed.
+   *
+   * @covers ::validate
+   */
+  public function testSwappedConstraintIsRelaxedAndDelegatedTo(): void {
+    SwappedNotNullConstraintValidator::$calls = 0;
+    $validator = $this->buildValidator('canvas.api.auto-save.publish', 'field_salary_range', FALSE, TRUE, 0, SwappedNotNullConstraint::class);
+    $validator->validate(NULL, new CanvasOverrideNotNullConstraint());
+    $this->assertSame(0, SwappedNotNullConstraintValidator::$calls);
+
+    $validator = $this->buildValidator('entity.node.edit_form', 'field_salary_range', FALSE, TRUE, 1, SwappedNotNullConstraint::class);
+    $validator->validate(NULL, new CanvasOverrideNotNullConstraint());
+    $this->assertSame(1, SwappedNotNullConstraintValidator::$calls);
+  }
+
+  /**
+   * The alter wraps whichever NotNull class is set, once.
+   *
+   * @covers \Drupal\canvas_override\Hook\CanvasOverrideHooks::validationConstraintAlter
+   */
+  public function testValidationConstraintAlterWrapsTheCurrentClass(): void {
+    $hooks = new CanvasOverrideHooks(
+      $this->createMock(EntityTypeManagerInterface::class),
+      $this->createMock(RouteMatchInterface::class),
+      $this->createMock(MessengerInterface::class),
+      NULL,
+      $this->createMock(RequestStack::class),
+      $this->createMock(CsrfTokenGenerator::class),
+    );
+    $definitions = ['NotNull' => ['id' => 'NotNull', 'class' => SwappedNotNullConstraint::class]];
+
+    $hooks->validationConstraintAlter($definitions);
+    $hooks->validationConstraintAlter($definitions);
+
+    $this->assertSame(CanvasOverrideNotNullConstraint::class, $definitions['NotNull']['class']);
+    $this->assertSame(SwappedNotNullConstraint::class, $definitions['NotNull'][CanvasOverrideNotNullConstraint::INNER_CLASS_KEY]);
+  }
+
+  /**
+   * Builds the validator for one field on one route.
+   */
+  private function buildValidator(string $route, string $field_name, bool $base_field, bool $enabled, int $violations, string $inner_class): CanvasOverrideNotNullConstraintValidator {
     $route_match = $this->createMock(RouteMatchInterface::class);
     $route_match->method('getRouteName')->willReturn($route);
 
@@ -81,9 +140,19 @@ class CanvasOverrideNotNullConstraintValidatorTest extends UnitTestCase {
     $context->method('getPropertyPath')->willReturn($field_name);
     $context->method('buildViolation')->willReturn($builder);
 
-    $validator = new CanvasOverrideNotNullConstraintValidator($route_match, $entity_type_manager);
+    $constraint_manager = $this->createMock(ConstraintManager::class);
+    $constraint_manager->method('getDefinition')->willReturn([
+      'class' => CanvasOverrideNotNullConstraint::class,
+      CanvasOverrideNotNullConstraint::INNER_CLASS_KEY => $inner_class,
+    ]);
+    $class_resolver = $this->createMock(ClassResolverInterface::class);
+    $class_resolver->method('getInstanceFromDefinition')->willReturnCallback(
+      fn (string $class) => new $class(),
+    );
+
+    $validator = new CanvasOverrideNotNullConstraintValidator($route_match, $entity_type_manager, $constraint_manager, $class_resolver);
     $validator->initialize($context);
-    $validator->validate(NULL, new NotNullConstraint());
+    return $validator;
   }
 
 }

@@ -7,6 +7,7 @@ namespace Drupal\canvas_override\Hook;
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas_override\CanvasOverrideServiceProvider;
 use Drupal\canvas_override\CanvasOverrideUninstallValidator;
+use Drupal\canvas_override\Plugin\Validation\Constraint\CanvasOverrideNotNullConstraint;
 use Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader;
 use Drupal\Component\Utility\Crypt;
 use Drupal\Core\Access\CsrfTokenGenerator;
@@ -62,6 +63,25 @@ class CanvasOverrideHooks {
     #[Autowire(service: 'csrf_token')]
     private readonly CsrfTokenGenerator $csrfToken,
   ) {}
+
+  /**
+   * Implements hook_validation_constraint_alter().
+   *
+   * Puts Canvas Override's NotNull constraint on the NotNull plugin, after
+   * every other module, and keeps the class it replaces so its validator still
+   * runs outside the Canvas API requests where the check is relaxed.
+   *
+   * @see \Drupal\canvas_override\Plugin\Validation\Constraint\CanvasOverrideNotNullConstraintValidator
+   */
+  #[Hook('validation_constraint_alter', order: Order::Last)]
+  public function validationConstraintAlter(array &$definitions): void {
+    if (!isset($definitions['NotNull']['class'])
+      || $definitions['NotNull']['class'] === CanvasOverrideNotNullConstraint::class) {
+      return;
+    }
+    $definitions['NotNull'][CanvasOverrideNotNullConstraint::INNER_CLASS_KEY] = $definitions['NotNull']['class'];
+    $definitions['NotNull']['class'] = CanvasOverrideNotNullConstraint::class;
+  }
 
   /**
    * Implements hook_entity_type_alter().

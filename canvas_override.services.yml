@@ -52,13 +52,3 @@ services:
   # @see https://www.drupal.org/project/canvas_override/issues/3621557
   Drupal\canvas_override\Hook\CanvasOverridePropLinkHooks:
     autowire: true
-
-  # Override the core NotNull constraint validator the same way, so Canvas API
-  # requests can relax NotNull on fields Canvas does not expose. The decision
-  # is made at validation time; cached field definitions stay untouched.
-  # @see https://www.drupal.org/project/canvas_override/issues/3621474
-  Drupal\Core\Validation\Plugin\Validation\Constraint\NotNullConstraintValidator:
-    class: Drupal\canvas_override\Plugin\Validation\Constraint\CanvasOverrideNotNullConstraintValidator
-    arguments:
-      - '@current_route_match'
-      - '@entity_type.manager'
