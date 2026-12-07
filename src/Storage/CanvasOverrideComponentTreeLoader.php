@@ -67,8 +67,10 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
       return $item;
     }
 
-    $template = ContentTemplate::loadForEntity($entity, 'full');
-    if (!$template instanceof ContentTemplate) {
+    // Canvas does not render a disabled template, so it is no starting point
+    // either: the editor starts empty, as for a type without a template.
+    $template = $this->loadContentTemplate($entity);
+    if (!$template instanceof ContentTemplate || !$template->status()) {
       return $item;
     }
 
@@ -107,6 +109,19 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
     }
 
     return $item;
+  }
+
+  /**
+   * Loads the full view mode content template for a node.
+   *
+   * @param \Drupal\node\NodeInterface $entity
+   *   The node.
+   *
+   * @return \Drupal\canvas\Entity\ContentTemplate|null
+   *   The content template, enabled or not, or NULL when there is none.
+   */
+  protected function loadContentTemplate(NodeInterface $entity): ?ContentTemplate {
+    return ContentTemplate::loadForEntity($entity, 'full');
   }
 
   /**

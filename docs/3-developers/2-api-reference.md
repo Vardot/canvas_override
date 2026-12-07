@@ -74,6 +74,8 @@ other entities.
 Loads the component tree for an entity. For nodes with an empty canvas field
 (first editor open), copies the ContentTemplate default into the node's own
 field to avoid returning a dangling `ComponentTreeItemList`.
+Nothing is copied from a disabled ContentTemplate, which Canvas does not
+render either.
 
 When the node's ContentTemplate is enabled and has an exposed slot, nothing is
 copied and the tree holds only the node's own slot content: stored copies of

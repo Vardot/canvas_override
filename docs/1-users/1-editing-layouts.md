@@ -38,6 +38,8 @@ When you open the Canvas editor on a content item for the first time, the
 editor loads with a copy of the content type's shared ContentTemplate layout.
 This gives you a starting point that matches the default look of the content
 type.
+A disabled ContentTemplate is not used: the page does not render it, so the
+editor starts empty instead.
 
 From here you can:
 

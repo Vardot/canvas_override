@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\canvas_override\Unit;
 
+use Drupal\canvas\Entity\ContentTemplate;
+use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItemList;
 use Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\node\NodeInterface;
 use Drupal\node\NodeTypeInterface;
 use Drupal\Tests\UnitTestCase;
@@ -242,6 +245,64 @@ class CanvasOverrideComponentTreeLoaderTest extends UnitTestCase {
     $moved = $seeded;
     $moved[1]['parent_uuid'] = 'n-2';
     $this->assertFalse(CanvasOverrideComponentTreeLoader::isTemplateCopy($moved, $template));
+  }
+
+  /**
+   * A disabled content template is not copied into a new layout.
+   *
+   * @covers ::load
+   */
+  public function testLoadDoesNotSeedFromDisabledTemplate(): void {
+    $template = new ContentTemplate([
+      'id' => 'node.press_release.full',
+      'content_entity_type_id' => 'node',
+      'content_entity_type_bundle' => 'press_release',
+      'content_entity_type_view_mode' => 'full',
+      'status' => FALSE,
+    ], 'content_template');
+
+    $node_type = $this->createMock(NodeTypeInterface::class);
+    $node_type->method('getThirdPartySetting')->willReturn(TRUE);
+    $node_type_storage = $this->createMock(EntityStorageInterface::class);
+    $node_type_storage->method('load')->willReturn($node_type);
+    $entity_type_manager = $this->createMock(EntityTypeManagerInterface::class);
+    $entity_type_manager->method('getStorage')->willReturn($node_type_storage);
+
+    $loader = new class(
+      $this->createMock(EntityFieldManagerInterface::class),
+      $this->createMock(ModuleHandlerInterface::class),
+      $entity_type_manager,
+      $template,
+    ) extends CanvasOverrideComponentTreeLoader {
+
+      public function __construct(
+        EntityFieldManagerInterface $entity_field_manager,
+        ModuleHandlerInterface $module_handler,
+        EntityTypeManagerInterface $entity_type_manager,
+        private readonly ContentTemplate $template,
+      ) {
+        parent::__construct($entity_field_manager, $module_handler, $entity_type_manager);
+      }
+
+      /**
+       * {@inheritdoc}
+       */
+      protected function loadContentTemplate(NodeInterface $entity): ?ContentTemplate {
+        return $this->template;
+      }
+
+    };
+
+    // An empty field. Seeding would read the template's tree, which this
+    // template cannot build without a container, so the test also fails if
+    // the loader tries to.
+    $item_list = new ComponentTreeItemList($this->createMock(FieldDefinitionInterface::class));
+
+    $node = $this->createNode([CANVAS_OVERRIDE_FIELD_NAME]);
+    $node->method('get')->with(CANVAS_OVERRIDE_FIELD_NAME)->willReturn($item_list);
+
+    $this->assertSame($item_list, $loader->load($node));
+    $this->assertTrue($item_list->isEmpty());
   }
 
 }
