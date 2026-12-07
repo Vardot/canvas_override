@@ -964,6 +964,9 @@ class CanvasOverrideHooks {
         'entity_type' => 'node',
         'bundle' => $bundle,
         'label' => 'Canvas Layout',
+        // One layout for every translation. The Canvas editor only edits the
+        // default translation, so a per-language copy could not be edited.
+        'translatable' => FALSE,
       ])->save();
     }
 

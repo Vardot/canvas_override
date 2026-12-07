@@ -166,6 +166,25 @@ link.
 - The next time an editor opens the Canvas tab, the ContentTemplate layout is
   copied again as a fresh starting point.
 - Other content items are not affected.
+- On a translated content item, every translation is reset, because the
+  layout is shared (see below).
+
+## Translations
+
+A content item has one Canvas layout, shared by all its translations. The
+Canvas editor edits the default translation, so a separate layout per language
+could not be edited. Text that must differ per language belongs in content
+fields linked to components (see Field Linking above): each translation shows
+its own field values in the shared layout.
+
+The Canvas tab on a translation opens the same editor and the same layout.
+
+Sites that enabled Canvas Override before this change created the layout
+field as translatable. To share the layout there too, untick **Canvas Layout**
+for each content type at
+`/admin/config/regional/content-language`. Each translation then shows the
+default translation's layout; a layout stored only on a translation is no
+longer used.
 
 ## Routes Reference
 

@@ -92,6 +92,13 @@ Yes. Use the **Reset to default layout** tab on the content page, or visit
 `/node/{id}/canvas/reset`. This clears the per-content layout and reverts to
 the ContentTemplate default.
 
+### Does each translation have its own layout?
+
+No. The layout is shared by all translations of a content item, since the
+Canvas editor edits the default translation. Text that differs per language
+goes in linked content fields. See
+[Translations](1-users/1-editing-layouts.md#translations).
+
 ### Are content fields (body, images, etc.) available in per-content layouts?
 
 Yes. Canvas Override enables field linking on per-content layouts, so editors
