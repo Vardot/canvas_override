@@ -434,7 +434,15 @@ class CanvasOverrideHooks {
     $enabled = (bool) $form_state->getValue('canvas_override_enabled');
     $was_enabled = (bool) $form_state->getValue('canvas_override_was_enabled');
 
-    $node_type->setThirdPartySetting('canvas_override', 'enabled', $enabled);
+    // Turned off, the setting is removed rather than stored as FALSE: any
+    // third-party setting makes the content type depend on this module, which
+    // would keep it from being uninstalled.
+    if ($enabled) {
+      $node_type->setThirdPartySetting('canvas_override', 'enabled', TRUE);
+    }
+    else {
+      $node_type->unsetThirdPartySetting('canvas_override', 'enabled');
+    }
     $node_type->save();
 
     if ($enabled && !$was_enabled) {

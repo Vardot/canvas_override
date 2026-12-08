@@ -63,6 +63,17 @@ tab no longer appears for that content type.
 **Re-enabling**: If you re-enable Canvas Override later, existing per-content
 layouts are restored automatically.
 
+### Uninstalling
+
+1. Turn Canvas Override off on every content type. Turning it off removes the
+   setting from the content type, so the content type no longer depends on the
+   module. Sites that turned it off with an earlier version get the same
+   clean-up from `drush updatedb`.
+2. Uninstall the module.
+
+The `field_canvas_layout` field and its data are kept. Uninstalling unlocks the
+field, so it can then be deleted from **Manage fields** on each content type.
+
 ## Programmatic Configuration
 
 Canvas Override uses Drupal's third-party settings system. You can enable it

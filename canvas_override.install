@@ -5,6 +5,8 @@
  * Install and uninstall hooks for Canvas Override.
  */
 
+use Drupal\field\Entity\FieldStorageConfig;
+
 /**
  * Implements hook_uninstall().
  *
@@ -24,6 +26,14 @@ function canvas_override_uninstall(): void {
   }
 
   $node_types = \Drupal::entityTypeManager()->getStorage('node_type')->loadMultiple();
+
+  // The layout field and its data are kept. Unlock its storage, so it can be
+  // deleted from Manage fields like any other field.
+  $storage = FieldStorageConfig::loadByName('node', 'field_canvas_layout');
+  if ($storage instanceof FieldStorageConfig && $storage->isLocked()) {
+    $storage->setLocked(FALSE)->save();
+  }
+
   foreach ($node_types as $node_type) {
     if ($node_type->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
       $node_type->unsetThirdPartySetting('canvas_override', 'enabled');
