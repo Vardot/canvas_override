@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Drupal\canvas_override\Form;
 
 use Drupal\canvas\AutoSave\AutoSaveManager;
+use Drupal\canvas_override\Controller\CanvasResetController;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\ConfirmFormBase;
 use Drupal\Core\Form\FormStateInterface;
@@ -110,6 +111,10 @@ final class CanvasResetConfirmForm extends ConfirmFormBase {
    * {@inheritdoc}
    */
   public function submitForm(array &$form, FormStateInterface $form_state): void {
+    if ($this->node) {
+      // Apply the reset on top of the latest revision, not the default one.
+      $this->node = CanvasResetController::latestRevision($this->node);
+    }
     if ($this->node && $this->node->hasField(\CANVAS_OVERRIDE_FIELD_NAME)) {
       $this->node->set(\CANVAS_OVERRIDE_FIELD_NAME, NULL);
       // Record the reset as its own revision so the previous layout stays in

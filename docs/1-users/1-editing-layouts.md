@@ -164,6 +164,9 @@ link.
 ### What Reset Does
 
 - Clears the `field_canvas_layout` field value.
+- With a newer draft pending (content moderation), the reset is saved on top
+  of that draft, which stays a draft. The published version keeps its layout
+  until the draft is published.
 - The content reverts to the ContentTemplate default for its content type.
 - The next time an editor opens the Canvas tab, the ContentTemplate layout is
   copied again as a fresh starting point.
