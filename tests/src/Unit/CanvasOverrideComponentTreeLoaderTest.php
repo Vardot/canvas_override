@@ -109,6 +109,54 @@ class CanvasOverrideComponentTreeLoaderTest extends UnitTestCase {
   }
 
   /**
+   * A seeded copy gets UUIDs of its own, the same on every load.
+   */
+  public function testSeedTree(): void {
+    $node_a = '11111111-1111-4111-8111-111111111111';
+    $node_b = '22222222-2222-4222-8222-222222222222';
+    $template = [
+      self::item('c0de0000-0000-4000-8000-000000000001'),
+      self::item('c0de0000-0000-4000-8000-000000000002', 'c0de0000-0000-4000-8000-000000000001', 'content'),
+      self::item('c0de0000-0000-4000-8000-000000000003', 'outside-the-template', 'content'),
+    ];
+
+    $a = CanvasOverrideComponentTreeLoader::seedTree($template, $node_a);
+    $b = CanvasOverrideComponentTreeLoader::seedTree($template, $node_b);
+
+    $this->assertSame($a, CanvasOverrideComponentTreeLoader::seedTree($template, $node_a));
+    $this->assertSame([], \array_intersect(\array_column($a, 'uuid'), \array_column($template, 'uuid')));
+    $this->assertSame([], \array_intersect(\array_column($a, 'uuid'), \array_column($b, 'uuid')));
+    foreach ($a as $item) {
+      $this->assertMatchesRegularExpression('/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $item['uuid']);
+    }
+    // Parents inside the template follow the copy; others are kept.
+    $this->assertSame($a[0]['uuid'], $a[1]['parent_uuid']);
+    $this->assertSame('outside-the-template', $a[2]['parent_uuid']);
+    // Everything else is the template's.
+    $this->assertSame(\array_column($template, 'inputs'), \array_column($a, 'inputs'));
+
+    $this->assertSame($template, CanvasOverrideComponentTreeLoader::seedTree($template, NULL));
+  }
+
+  /**
+   * A seeded copy is recognized in a duplicate of the entity it was for.
+   *
+   * Duplicating a node copies its component UUIDs unchanged.
+   */
+  public function testSeededCopyUuids(): void {
+    $template = ['c0de0000-0000-4000-8000-000000000001', 'c0de0000-0000-4000-8000-000000000002'];
+    $copy = \array_column(CanvasOverrideComponentTreeLoader::seedTree([
+      self::item($template[0]),
+      self::item($template[1], $template[0], 'content'),
+    ], '11111111-1111-4111-8111-111111111111'), 'uuid');
+    $own = 'f00d0000-0000-4000-8000-000000000001';
+
+    $this->assertSame($copy, CanvasOverrideComponentTreeLoader::seededCopyUuids($template, [...$copy, $own, NULL]));
+    $this->assertSame([], CanvasOverrideComponentTreeLoader::seededCopyUuids($template, [$own]));
+    $this->assertSame([], CanvasOverrideComponentTreeLoader::seededCopyUuids(['c0de0000-0000-4000-8000-000000000009'], $copy));
+  }
+
+  /**
    * Builds a component tree item.
    *
    * @param string $uuid

@@ -123,7 +123,10 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
       if (!$template_tree->isEmpty()) {
         // setValue() with the raw component array seeds the node's own list
         // in-memory without saving; the editor persists it on user save.
-        $item->setValue($template_tree->getValue());
+        // Each node gets its own component UUIDs: Canvas keys state such as
+        // block form errors by component UUID alone, so copies sharing the
+        // template's UUIDs would share that state across nodes.
+        $item->setValue(self::seedTree($template_tree->getValue(), $entity->uuid()));
       }
     }
 
@@ -278,10 +281,126 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
    * Returns the UUIDs of a template's components.
    *
    * @return string[]
-   *   The component instance UUIDs of the template's tree.
+   *   The component instance UUIDs of the template's tree, followed by the
+   *   UUIDs the same components get in a copy seeded for the entity, and the
+   *   stored UUIDs of copies seeded for another entity (a duplicate of a node
+   *   keeps the original's UUIDs).
+   *
+   * @see self::seedTree()
    */
   public static function templateUuids(ContentTemplate $template, FieldableEntityInterface $entity): array {
-    return \array_column($template->getComponentTree($entity)->getValue(), 'uuid');
+    $uuids = \array_column($template->getComponentTree($entity)->getValue(), 'uuid');
+    $entity_uuid = $entity->uuid();
+    if (!\is_string($entity_uuid) || $entity_uuid === '') {
+      return $uuids;
+    }
+    $stored = $entity->hasField(\CANVAS_OVERRIDE_FIELD_NAME)
+      ? \array_column($entity->get(\CANVAS_OVERRIDE_FIELD_NAME)->getValue(), 'uuid')
+      : [];
+    return \array_values(\array_unique(\array_merge(
+      $uuids,
+      \array_map(
+        static fn (string $uuid): string => self::seededUuid($entity_uuid, $uuid),
+        $uuids,
+      ),
+      self::seededCopyUuids($uuids, $stored),
+    )));
+  }
+
+  /**
+   * Returns the stored UUIDs that are seeded copies of template components.
+   *
+   * A seeded UUID starts with a part derived from the template component's
+   * UUID alone (see ::seededUuid()), so a copy is recognized whichever entity
+   * it was seeded for.
+   *
+   * @param string[] $template_uuids
+   *   The component instance UUIDs of the template.
+   * @param array<int, mixed> $stored_uuids
+   *   The UUIDs of the stored per-entity tree.
+   *
+   * @return string[]
+   *   The stored UUIDs seeded from a template component.
+   */
+  public static function seededCopyUuids(array $template_uuids, array $stored_uuids): array {
+    $prefixes = [];
+    foreach ($template_uuids as $uuid) {
+      $prefixes[\substr(self::seededUuid('', $uuid), 0, 18)] = TRUE;
+    }
+    return \array_values(\array_filter(
+      $stored_uuids,
+      static fn (mixed $uuid): bool => \is_string($uuid) && isset($prefixes[\substr($uuid, 0, 18)]),
+    ));
+  }
+
+  /**
+   * Copies a template's tree for one entity, with UUIDs of its own.
+   *
+   * Every component UUID, and every parent UUID that points at one, is
+   * replaced by a UUID derived from the entity's UUID and the template's.
+   * The result is the same on every load, so an unchanged copy stays
+   * unchanged, and no two entities share a component UUID.
+   *
+   * @param array<int, array<string, mixed>> $items
+   *   The template's component tree items.
+   * @param string|null $entity_uuid
+   *   The UUID of the entity the copy is for.
+   *
+   * @return array<int, array<string, mixed>>
+   *   The items with the entity's UUIDs; unchanged without an entity UUID.
+   */
+  public static function seedTree(array $items, ?string $entity_uuid): array {
+    if ($entity_uuid === NULL || $entity_uuid === '') {
+      return $items;
+    }
+    $map = [];
+    foreach ($items as $item) {
+      if (\is_string($item['uuid'] ?? NULL)) {
+        $map[$item['uuid']] = self::seededUuid($entity_uuid, $item['uuid']);
+      }
+    }
+    foreach ($items as &$item) {
+      if (\is_string($item['uuid'] ?? NULL)) {
+        $item['uuid'] = $map[$item['uuid']];
+      }
+      $parent = $item['parent_uuid'] ?? NULL;
+      if (\is_string($parent) && isset($map[$parent])) {
+        $item['parent_uuid'] = $map[$parent];
+      }
+    }
+    return $items;
+  }
+
+  /**
+   * Derives an entity's UUID for a template component.
+   *
+   * The first half (up to the version digit and the three digits after it)
+   * depends on the template component alone, so a seeded copy is recognized
+   * without knowing the entity it was seeded for; the second half depends on
+   * the entity too.
+   *
+   * @param string $entity_uuid
+   *   The entity's UUID.
+   * @param string $template_uuid
+   *   The template component's UUID.
+   *
+   * @return string
+   *   A name-based (version 5 style) UUID.
+   *
+   * @see self::seededCopyUuids()
+   */
+  public static function seededUuid(string $entity_uuid, string $template_uuid): string {
+    $component = \sha1('canvas_override:' . $template_uuid);
+    $hash = \sha1($entity_uuid . ':' . $template_uuid);
+    return \sprintf(
+      '%s-%s-5%s-%x%s-%s',
+      \substr($component, 0, 8),
+      \substr($component, 8, 4),
+      \substr($component, 12, 3),
+      (\hexdec($hash[16]) & 0x3) | 0x8,
+      \substr($hash, 17, 3),
+      \substr($hash, 20, 12),
+    );
   }
 
   /**

@@ -235,7 +235,12 @@ class CanvasOverrideHooks {
     // the slot for this render only; leave the stored field alone.
     $tree->setValue(CanvasOverrideComponentTreeLoader::mergeSlotContent(
       $tree->getValue(),
-      $entity->get(CANVAS_OVERRIDE_FIELD_NAME)->getValue(),
+      // Drop seeded copies of template components first: they carry UUIDs of
+      // their own, which templateUuids() knows and the template tree does not.
+      CanvasOverrideComponentTreeLoader::perContentSlotItems(
+        $entity->get(CANVAS_OVERRIDE_FIELD_NAME)->getValue(),
+        CanvasOverrideComponentTreeLoader::templateUuids($template, $entity),
+      ),
       $slot_info['component_uuid'] ?? NULL,
       $slot_info['slot_name'] ?? NULL,
     ));

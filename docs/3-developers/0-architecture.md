@@ -100,7 +100,8 @@ Editor clicks Canvas tab
   → Canvas editor requests component tree via API
   → CanvasOverrideComponentTreeLoader::load()
     → Template with an exposed slot: only the node's own slot content
-    → Otherwise, if field empty: seeds from ContentTemplate
+    → Otherwise, if field empty: seeds from ContentTemplate, with component
+      UUIDs of the node's own (seedTree())
     → Returns component tree for editing
   → Non-layout fields hidden from editor form
   → Editor saves
