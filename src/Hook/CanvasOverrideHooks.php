@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Drupal\canvas_override\Hook;
 
 use Drupal\canvas\Entity\ContentTemplate;
+use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItem;
+use Drupal\canvas\Plugin\Validation\Constraint\ValidComponentTreeItemConstraintValidator;
 use Drupal\canvas_override\CanvasOverrideServiceProvider;
 use Drupal\canvas_override\CanvasOverrideUninstallValidator;
 use Drupal\canvas_override\Plugin\Validation\Constraint\CanvasOverrideNotNullConstraint;
 use Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader;
 use Drupal\Component\Utility\Crypt;
+use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\CsrfTokenGenerator;
 use Drupal\Core\Asset\AttachedAssetsInterface;
 use Drupal\Core\Cache\CacheableMetadata;
@@ -26,6 +30,7 @@ use Drupal\Core\Hook\Order\OrderAfter;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Routing\RouteMatchInterface;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
 use Drupal\field\Entity\FieldConfig;
@@ -446,6 +451,81 @@ class CanvasOverrideHooks {
     }
     if ($node_type->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
       static::ensureCanvasField($node_type->id());
+    }
+  }
+
+  /**
+   * Implements hook_node_access().
+   *
+   * Lets the layout of an unpublished node be validated by whoever saves it.
+   *
+   * Canvas validates every component's inputs when a component tree field is
+   * validated and saved, and evaluates linked field values (entity-field prop
+   * sources) as the current user. A per-content layout holds such sources, so
+   * saving an unpublished node failed with "Access denied" for anyone who may
+   * not view it: an editor saving a draft without "view any unpublished
+   * content", or a scheduled unpublish on cron. Viewing is allowed only for
+   * that check, which renders nothing: the call comes from Canvas's component
+   * tree item validator, preSave() or postSave(), and either the node is being
+   * saved or the account may update it.
+   *
+   * @see \Drupal\canvas\Plugin\Validation\Constraint\ValidComponentTreeItemConstraintValidator::validate()
+   * @see \Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItem::preSave()
+   * @see \Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItem::postSave()
+   * @see self::resetNodeAccessCache()
+   */
+  #[Hook('node_access')]
+  public function nodeAccess(NodeInterface $node, string $operation, AccountInterface $account): AccessResultInterface {
+    if ($operation !== 'view'
+      || $node->isPublished()
+      || !self::isLayoutValidation(\debug_backtrace(\DEBUG_BACKTRACE_IGNORE_ARGS, 40))) {
+      return AccessResult::neutral();
+    }
+    $node_type = $this->entityTypeManager->getStorage('node_type')->load($node->bundle());
+    if (!$node_type instanceof NodeTypeInterface
+      || !$node_type->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
+      return AccessResult::neutral();
+    }
+    if ($node->getOriginal() === NULL && !$node->access('update', $account)) {
+      return AccessResult::neutral();
+    }
+    return AccessResult::allowed()->setCacheMaxAge(0);
+  }
+
+  /**
+   * Whether a call stack runs inside Canvas's component tree item validation.
+   *
+   * @param array<int, array<string, mixed>> $trace
+   *   A debug_backtrace() result.
+   */
+  public static function isLayoutValidation(array $trace): bool {
+    foreach ($trace as $frame) {
+      $class = $frame['class'] ?? '';
+      $function = $frame['function'] ?? '';
+      if (\in_array($function, ['preSave', 'postSave'], TRUE) && \is_a($class, ComponentTreeItem::class, TRUE)) {
+        return TRUE;
+      }
+      if ($function === 'validate' && \is_a($class, ValidComponentTreeItemConstraintValidator::class, TRUE)) {
+        return TRUE;
+      }
+    }
+    return FALSE;
+  }
+
+  /**
+   * Implements hook_node_presave(), hook_node_insert() and hook_node_update().
+   *
+   * Clears the node access results cached while the layout was validated, so
+   * the access granted by ::nodeAccess() is not reused after it. Canvas
+   * validates in the field's preSave() and postSave(), which run just before
+   * these hooks.
+   */
+  #[Hook('node_presave')]
+  #[Hook('node_insert')]
+  #[Hook('node_update')]
+  public function resetNodeAccessCache(NodeInterface $node): void {
+    if (!$node->isPublished()) {
+      $this->entityTypeManager->getAccessControlHandler('node')->resetCache();
     }
   }
 

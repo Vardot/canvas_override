@@ -60,6 +60,19 @@ Canvas Override's key services, third-party settings, and how to extend them.
   directly from `field_canvas_layout`) and nodes without (rendered via
   ContentTemplate).
 
+## Node access while a layout is saved
+
+Canvas validates every component's inputs again when a component tree field
+is saved, and evaluates linked field values as the current user. A
+per-content layout can hold linked fields, so `hook_node_access()` allows
+viewing an unpublished node of an enabled content type while it is being
+saved, and only to that validation (Canvas's component tree item
+`preSave()` and `postSave()`). The node access cache is cleared in
+`hook_node_presave()`, `hook_node_insert()` and `hook_node_update()`, so the
+access is not reused afterwards. Without it, saving such a node unpublished
+(a draft, or a scheduled unpublish on cron) failed with "Access denied"
+for anyone without "view any unpublished content".
+
 ## Third-Party Settings
 
 Canvas Override uses Drupal's third-party settings on `NodeType` entities:
