@@ -1098,6 +1098,9 @@ class CanvasOverrideHooks {
 
   /**
    * Adds a component_tree field to the content type and configures the display.
+   *
+   * Does nothing more than keep the field storage locked when the content
+   * type already has the field.
    */
   public static function ensureCanvasField(string $bundle): void {
     $field_name = CANVAS_OVERRIDE_FIELD_NAME;
@@ -1115,6 +1118,13 @@ class CanvasOverrideHooks {
     }
     elseif (!$storage->isLocked()) {
       $storage->setLocked(TRUE)->save();
+    }
+
+    // Only a content type that does not have the field yet is set up. This
+    // runs on every save of an enabled content type, and a display the site
+    // builder changed since must stay as they left it.
+    if (FieldConfig::loadByName('node', $bundle, $field_name)) {
+      return;
     }
 
     if (!FieldConfig::loadByName('node', $bundle, $field_name)) {
