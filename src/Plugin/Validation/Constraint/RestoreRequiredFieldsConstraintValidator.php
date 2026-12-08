@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\canvas_override\Plugin\Validation\Constraint;
 
+use Drupal\canvas_override\Hook\CanvasOverrideHooks;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
@@ -65,11 +66,12 @@ class RestoreRequiredFieldsConstraintValidator extends ConstraintValidator imple
       return;
     }
 
-    // Load the original node from the database.
+    // Load the original node from the database, in the node's language.
     $original = $this->entityTypeManager->getStorage('node')->loadUnchanged($value->id());
     if (!$original instanceof NodeInterface) {
       return;
     }
+    $original = CanvasOverrideHooks::storedTranslation($original, $value);
 
     // Fields that are being edited in Canvas Override - don't restore these.
     $preserved_fields = ['title', 'field_canvas_layout'];
@@ -83,7 +85,8 @@ class RestoreRequiredFieldsConstraintValidator extends ConstraintValidator imple
       // Check if field is required or has NotNull constraint.
       $is_required = $definition->isRequired();
 
-      if ($is_required && $original->hasField($field_name) && $value->hasField($field_name)) {
+      if ($is_required && $original->hasField($field_name) && $value->hasField($field_name)
+        && CanvasOverrideHooks::mayRestoreFrom($definition, $original, $value)) {
         $current_value = $value->get($field_name)->getValue();
         $original_value = $original->get($field_name)->getValue();
 

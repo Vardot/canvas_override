@@ -10,6 +10,7 @@ use Drupal\Core\Entity\ContentEntityStorageInterface;
 use Drupal\Core\Entity\ContentEntityTypeInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Language\Language;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\node\NodeInterface;
@@ -51,6 +52,7 @@ class CanvasOverrideNodeFieldValuesInitTest extends UnitTestCase {
     $node->method('bundle')->willReturn('event_recap');
     $node->method('getEntityType')->willReturn($entity_type);
     $node->method('getFieldDefinitions')->willReturn([]);
+    $node->method('language')->willReturn(new Language(['id' => 'en']));
 
     $node_storage = $this->createMock(ContentEntityStorageInterface::class);
     $entity_type_manager = $this->createMock(EntityTypeManagerInterface::class);

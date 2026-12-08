@@ -171,6 +171,12 @@ For each required field (except `title` and `field_canvas_layout`):
 - If current value is empty but original has a value: restores from original.
 - If both are empty and a default value exists: uses the default.
 
+The original is the stored translation in the node's language. A translation
+that is not stored yet gets only the fields shared by all translations, so a
+translation never receives another language's values
+(`CanvasOverrideHooks::storedTranslation()`, `mayRestoreFrom()`). The node
+field values init and presave hooks follow the same rule.
+
 Only runs on Canvas API routes for existing, Canvas Override-enabled nodes.
 
 ---

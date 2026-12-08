@@ -23,6 +23,7 @@ use Drupal\Core\Entity\Display\EntityFormDisplayInterface;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\Hook\Order\Order;
@@ -686,11 +687,12 @@ class CanvasOverrideHooks {
         return;
       }
 
-      // Load the original node from the database.
+      // Load the original node from the database, in the node's language.
       $original = $this->entityTypeManager->getStorage('node')->loadUnchanged($node->id());
       if (!$original instanceof NodeInterface) {
         return;
       }
+      $original = self::storedTranslation($original, $node);
 
       $entity_type = $node->getEntityType();
       // Don't restore fields that are edited in Canvas Override.
@@ -707,7 +709,8 @@ class CanvasOverrideHooks {
           continue;
         }
         // Restore field values from original if current is empty.
-        if ($original->hasField($field_name) && $node->hasField($field_name)) {
+        if ($original->hasField($field_name) && $node->hasField($field_name)
+          && self::mayRestoreFrom($definition, $original, $node)) {
           $current_value = $node->get($field_name)->getValue();
           $original_value = $original->get($field_name)->getValue();
           // Restore if current is empty but original has a value.
@@ -720,6 +723,47 @@ class CanvasOverrideHooks {
     finally {
       $this->restoringOriginalValues = FALSE;
     }
+  }
+
+  /**
+   * Returns the stored node to restore a node's empty fields from.
+   *
+   * @param \Drupal\node\NodeInterface $original
+   *   The stored node, as loadUnchanged() returns it.
+   * @param \Drupal\node\NodeInterface $node
+   *   The node being saved, in the language being saved.
+   *
+   * @return \Drupal\node\NodeInterface
+   *   The stored translation in the node's language, or the stored node when
+   *   that translation is not stored yet.
+   *
+   * @see self::mayRestoreFrom()
+   */
+  public static function storedTranslation(NodeInterface $original, NodeInterface $node): NodeInterface {
+    $langcode = $node->language()->getId();
+    return $original->hasTranslation($langcode) ? $original->getTranslation($langcode) : $original;
+  }
+
+  /**
+   * Whether a field's stored value may be restored into a node.
+   *
+   * A translation leaves a translatable field empty on purpose; only its own
+   * stored value may come back. Without a stored translation in the node's
+   * language, only fields shared by all translations are restored.
+   *
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $definition
+   *   The field.
+   * @param \Drupal\node\NodeInterface $source
+   *   The stored node, as storedTranslation() returns it.
+   * @param \Drupal\node\NodeInterface $node
+   *   The node being saved.
+   *
+   * @return bool
+   *   TRUE when the source holds the node's own value for the field.
+   */
+  public static function mayRestoreFrom(FieldDefinitionInterface $definition, NodeInterface $source, NodeInterface $node): bool {
+    return !$definition->isTranslatable()
+      || $source->language()->getId() === $node->language()->getId();
   }
 
   /**
@@ -751,11 +795,12 @@ class CanvasOverrideHooks {
       return;
     }
 
-    // Load the original node from the database.
+    // Load the original node from the database, in the node's language.
     $original = $this->entityTypeManager->getStorage('node')->loadUnchanged($node->id());
     if (!$original instanceof NodeInterface) {
       return;
     }
+    $original = self::storedTranslation($original, $node);
 
     $entity_type = $node->getEntityType();
     // Don't restore fields that are edited in Canvas Override.
@@ -773,7 +818,8 @@ class CanvasOverrideHooks {
       }
       // Only restore if the field exists on the original and the current
       // value is empty but the original has a value.
-      if ($original->hasField($field_name) && $node->hasField($field_name)) {
+      if ($original->hasField($field_name) && $node->hasField($field_name)
+        && self::mayRestoreFrom($definition, $original, $node)) {
         $current_value = $node->get($field_name)->getValue();
         $original_value = $original->get($field_name)->getValue();
         // Restore if current is empty but original is not, or if the field
