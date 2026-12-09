@@ -9,7 +9,7 @@ Canvas Override provides Layout Builder-style per-content layout overrides using
 ## Requirements
 
 - Drupal ^11.4.8 (the minimum Canvas 1.14 requires) or ^12
-- [drupal/canvas](https://www.drupal.org/project/canvas) ~1.14
+- [drupal/canvas](https://www.drupal.org/project/canvas) ^1.14
 
 ## Installation
 
@@ -50,7 +50,7 @@ Consequences worth knowing:
   On any other Canvas release the replacement stands aside, Canvas's own class
   is used and per-content editing stays off, instead of a stale copy breaking
   Canvas. The copy is synced with Canvas 1.14.0, and `composer.json` requires
-  `drupal/canvas` `~1.14`.
+  `drupal/canvas` `^1.14`.
 - If Canvas's class is already in memory before Composer's autoloader runs — for
   example under `opcache.preload` — the replacement stands aside and per-content
   editing stays off. It does not fail hard.
@@ -71,7 +71,7 @@ Canvas Override 1.0.5 and earlier break on Canvas 1.14: their copy of
 then run the database updates:
 
 ```bash
-composer require drupal/canvas:~1.14 drupal/canvas_override:<this release> -W
+composer require drupal/canvas:^1.14 drupal/canvas_override:<this release> -W
 drush updatedb
 drush cache:rebuild
 ```
