@@ -104,29 +104,6 @@ move slot content stored by earlier versions into a `canvas_slot_` field.
 
 ---
 
-### CanvasOverrideNodeViewBuilder
-
-**Namespace**: `Drupal\canvas_override\EntityHandlers`
-
-Extends Canvas's `ContentTemplateAwareViewBuilder`.
-
-#### Methods
-
-**`buildComponents(array &$build, array $entities, array $displays, string $view_mode): void`**
-
-Splits entities into override and template groups:
-
-- **Override entities**: Nodes with non-empty `field_canvas_layout`. Rendered
-  via the decorated view builder.
-- **Template entities**: Nodes without per-content layout. Rendered via parent
-  class (ContentTemplate).
-
-**`hasPerNodeOverride(FieldableEntityInterface $entity): bool`**
-
-Returns `TRUE` if the entity has a non-empty `field_canvas_layout`.
-
----
-
 ### CanvasOverrideConstraintValidator
 
 **Namespace**: `Drupal\canvas_override\Plugin\Validation\Constraint`

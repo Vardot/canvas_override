@@ -44,13 +44,6 @@ Canvas Override's key services, third-party settings, and how to extend them.
   exposed slots is not copied: Canvas edits such a node through its own
   `canvas_slot_` fields and does not load this tree.
 
-### CanvasOverrideNodeViewBuilder
-
-- **Extends**: Canvas's `ContentTemplateAwareViewBuilder`
-- **Purpose**: Splits rendering between nodes with per-content layouts (rendered
-  directly from `field_canvas_layout`) and nodes without (rendered via
-  ContentTemplate).
-
 ## Node access while a layout is saved
 
 Canvas validates every component's inputs again when a component tree field

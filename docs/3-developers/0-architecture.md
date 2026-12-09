@@ -47,17 +47,14 @@ allows nodes to be treated as valid canvas entities.
   slot content stored by earlier versions into those fields
   (`perContentSlotItems()`).
 
-### View Builder
+### Rendering
 
-**`CanvasOverrideNodeViewBuilder`** extends Canvas's
-`ContentTemplateAwareViewBuilder`:
-
-- Splits entities into two groups in `buildComponents()`:
-  - **Override entities**: Nodes with non-empty `field_canvas_layout` —
-    rendered via the decorated view builder (field renders directly).
-  - **Template entities**: Nodes without per-content layout — rendered via
-    parent class logic (uses ContentTemplate).
-- Adds appropriate cache contexts for both paths.
+**`CanvasOverrideHooks::entityViewAlter()`** (`hook_entity_view_alter()`)
+renders the full view of a node with a non-empty `field_canvas_layout`: the
+stored layout replaces the content template's output, or, when the template
+exposes a slot, the template is kept and the node's slot content is placed in
+the slot. Nodes without a layout keep Canvas's own content template render.
+The module does not replace the node view builder.
 
 ### Constraint Validator Decorator
 
@@ -117,10 +114,8 @@ Editor clicks Canvas tab
 
 ```
 Node view requested
-  → CanvasOverrideNodeViewBuilder::buildComponents()
-    → Splits into override_entities and template_entities
-    → Override: renders field_canvas_layout directly
-    → Template: uses ContentTemplate via parent class
+  → Canvas's view builder renders the content template
+  → CanvasOverrideHooks::entityViewAlter() (full view mode)
   → If node has per-content layout: output replaced with field_canvas_layout
     → Theme wrapper removed (Canvas output is self-contained)
 ```

@@ -15,8 +15,3 @@ parameters:
     -
       identifier: drupal.entityStoragePropertyAssignment
       path: tests/src/Unit/*
-  # Canvas Override intentionally extends ContentTemplateAwareViewBuilder which Canvas declares
-  # as final. The Canvas issue #3567225 patch removes the final keyword; this exclusion covers
-  # the file until that patch is merged into a stable release.
-  excludePaths:
-    - src/EntityHandlers/CanvasOverrideNodeViewBuilder.php
