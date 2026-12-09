@@ -116,14 +116,19 @@ final class CanvasResetConfirmForm extends ConfirmFormBase {
       $this->node = CanvasResetController::latestRevision($this->node);
     }
     if ($this->node && $this->node->hasField(\CANVAS_OVERRIDE_FIELD_NAME)) {
-      $this->node->set(\CANVAS_OVERRIDE_FIELD_NAME, NULL);
-      // Record the reset as its own revision so the previous layout stays in
-      // the node's revision history instead of being overwritten in place.
-      $this->node->setNewRevision(TRUE);
-      $this->node->setRevisionLogMessage('Canvas layout reset to the shared default template.');
-      $this->node->setRevisionUserId((int) $this->currentUser()->id());
-      $this->node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
-      $this->node->save();
+      // With no per-content layout stored, the content already uses the
+      // shared template: saving would only add an empty revision that looks
+      // like a reset in the history. The pending auto-save is still dropped.
+      if (!$this->node->get(\CANVAS_OVERRIDE_FIELD_NAME)->isEmpty()) {
+        $this->node->set(\CANVAS_OVERRIDE_FIELD_NAME, NULL);
+        // Record the reset as its own revision so the previous layout stays
+        // in the node's revision history instead of being overwritten in place.
+        $this->node->setNewRevision(TRUE);
+        $this->node->setRevisionLogMessage('Canvas layout reset to the shared default template.');
+        $this->node->setRevisionUserId((int) $this->currentUser()->id());
+        $this->node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
+        $this->node->save();
+      }
       // Drop any pending Canvas auto-save: it holds a full snapshot of the
       // node including the old layout, so publishing it later would silently
       // restore what was just reset.

@@ -36,14 +36,19 @@ final class CanvasResetController extends ControllerBase {
 
     $node = self::latestRevision($node);
     if ($node->hasField(\CANVAS_OVERRIDE_FIELD_NAME)) {
-      $node->set(\CANVAS_OVERRIDE_FIELD_NAME, NULL);
-      // Record the reset as its own revision so the previous layout stays in
-      // the node's revision history instead of being overwritten in place.
-      $node->setNewRevision(TRUE);
-      $node->setRevisionLogMessage('Canvas layout reset to the shared default template.');
-      $node->setRevisionUserId((int) $this->currentUser()->id());
-      $node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
-      $node->save();
+      // With no per-content layout stored, the content already uses the
+      // shared template: saving would only add an empty revision that looks
+      // like a reset in the history. The pending auto-save is still dropped.
+      if (!$node->get(\CANVAS_OVERRIDE_FIELD_NAME)->isEmpty()) {
+        $node->set(\CANVAS_OVERRIDE_FIELD_NAME, NULL);
+        // Record the reset as its own revision so the previous layout stays
+        // in the node's revision history instead of being overwritten in place.
+        $node->setNewRevision(TRUE);
+        $node->setRevisionLogMessage('Canvas layout reset to the shared default template.');
+        $node->setRevisionUserId((int) $this->currentUser()->id());
+        $node->setRevisionCreationTime(\Drupal::time()->getRequestTime());
+        $node->save();
+      }
       // Drop any pending Canvas auto-save: it holds a full snapshot of the
       // node including the old layout, so publishing it later would silently
       // restore what was just reset.
