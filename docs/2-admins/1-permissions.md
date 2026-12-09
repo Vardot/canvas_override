@@ -37,8 +37,9 @@ content types.
 - **Machine name**: `use canvas override for {bundle}`
 - **Purpose**: Edit per-content Canvas layouts only for a specific content
   type.
-- **Generated dynamically**: One permission is created for each content type
-  that has Canvas Override enabled.
+- **Generated dynamically**: One permission is created for each content type.
+  It only grants access while Canvas Override is enabled on that type, and a
+  role keeps it when the setting is turned off and on again.
 - **Examples**:
   - `use canvas override for article`
   - `use canvas override for landing_page`

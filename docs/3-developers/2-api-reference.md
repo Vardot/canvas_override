@@ -14,9 +14,11 @@ Provides dynamic per-bundle permissions.
 
 **`perBundlePermissions(): array`**
 
-Returns permission definitions for each Canvas Override-enabled content type.
-Iterates over all node types, skips types where `canvas_override.enabled` is
-`FALSE`, and returns an array keyed by permission machine name.
+Returns permission definitions for every content type, keyed by permission
+machine name. Types where `canvas_override.enabled` is `FALSE` keep their
+permissions, so turning the setting off and on again does not strip them from
+roles; the access checks require the setting. Each permission depends on its
+node type (`node.type.{bundle}`), so deleting the type removes it from roles.
 
 **Return format**:
 
@@ -25,6 +27,7 @@ Iterates over all node types, skips types where `canvas_override.enabled` is
   'use canvas override for article' => [
     'title' => t('Use Canvas Override for %type content', ['%type' => 'Article']),
     'description' => t('Edit per-content Canvas layouts on %type content.', ['%type' => 'Article']),
+    'dependencies' => ['config' => ['node.type.article']],
   ],
 ]
 ```

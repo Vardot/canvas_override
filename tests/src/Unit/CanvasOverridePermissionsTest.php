@@ -79,6 +79,7 @@ class CanvasOverridePermissionsTest extends UnitTestCase {
     $node_type->method('getThirdPartySetting')
       ->with('canvas_override', 'enabled', FALSE)
       ->willReturn($enabled);
+    $node_type->method('getConfigDependencyName')->willReturn("node.type.$id");
     return $node_type;
   }
 
@@ -98,11 +99,15 @@ class CanvasOverridePermissionsTest extends UnitTestCase {
   }
 
   /**
-   * Tests that disabled content types produce no permissions.
+   * Tests that disabled content types keep their permissions.
+   *
+   * A permission that stops being defined is dropped from every role on the
+   * next role save, so turning the setting off must not remove them. The
+   * access checks require the setting instead.
    *
    * @covers ::perBundlePermissions
    */
-  public function testDisabledContentTypesSkipped(): void {
+  public function testDisabledContentTypesKeepPermissions(): void {
     $this->nodeTypeStorage->method('loadMultiple')
       ->with(NULL)
       ->willReturn([
@@ -112,7 +117,32 @@ class CanvasOverridePermissionsTest extends UnitTestCase {
 
     $result = $this->permissions->perBundlePermissions();
 
-    $this->assertSame([], $result);
+    $this->assertCount(6, $result);
+    $this->assertArrayHasKey('use canvas override for page', $result);
+    $this->assertArrayHasKey('reset canvas layout for article', $result);
+    $this->assertArrayHasKey('edit canvas default template for article', $result);
+  }
+
+  /**
+   * Tests that each permission depends on its node type.
+   *
+   * @covers ::perBundlePermissions
+   */
+  public function testPermissionsDependOnNodeType(): void {
+    $this->nodeTypeStorage->method('loadMultiple')
+      ->with(NULL)
+      ->willReturn([
+        'article' => $this->createMockNodeType('article', 'Article', TRUE),
+        'page' => $this->createMockNodeType('page', 'Basic page', FALSE),
+      ]);
+
+    $result = $this->permissions->perBundlePermissions();
+
+    foreach (['article', 'page'] as $bundle) {
+      foreach (['use canvas override', 'reset canvas layout', 'edit canvas default template'] as $prefix) {
+        $this->assertSame(['config' => ["node.type.$bundle"]], $result["$prefix for $bundle"]['dependencies']);
+      }
+    }
   }
 
   /**
@@ -142,7 +172,7 @@ class CanvasOverridePermissionsTest extends UnitTestCase {
   }
 
   /**
-   * Tests that only enabled types get permissions in a mixed set.
+   * Tests that enabled and disabled types both get permissions.
    *
    * @covers ::perBundlePermissions
    */
@@ -158,20 +188,13 @@ class CanvasOverridePermissionsTest extends UnitTestCase {
 
     $result = $this->permissions->perBundlePermissions();
 
-    // 2 enabled types × 3 permissions each = 6.
-    $this->assertCount(6, $result);
-    $this->assertArrayHasKey('use canvas override for article', $result);
-    $this->assertArrayHasKey('reset canvas layout for article', $result);
-    $this->assertArrayHasKey('edit canvas default template for article', $result);
-    $this->assertArrayHasKey('use canvas override for landing_page', $result);
-    $this->assertArrayHasKey('reset canvas layout for landing_page', $result);
-    $this->assertArrayHasKey('edit canvas default template for landing_page', $result);
-    $this->assertArrayNotHasKey('use canvas override for page', $result);
-    $this->assertArrayNotHasKey('reset canvas layout for page', $result);
-    $this->assertArrayNotHasKey('edit canvas default template for page', $result);
-    $this->assertArrayNotHasKey('use canvas override for blog', $result);
-    $this->assertArrayNotHasKey('reset canvas layout for blog', $result);
-    $this->assertArrayNotHasKey('edit canvas default template for blog', $result);
+    // 4 types × 3 permissions each = 12.
+    $this->assertCount(12, $result);
+    foreach (['page', 'article', 'landing_page', 'blog'] as $bundle) {
+      $this->assertArrayHasKey("use canvas override for $bundle", $result);
+      $this->assertArrayHasKey("reset canvas layout for $bundle", $result);
+      $this->assertArrayHasKey("edit canvas default template for $bundle", $result);
+    }
   }
 
   /**
@@ -265,12 +288,12 @@ class CanvasOverridePermissionsTest extends UnitTestCase {
 
     $result = $this->permissions->perBundlePermissions();
 
-    // Only the enabled custom type generates permissions (3 of them).
-    $this->assertCount(3, $result);
+    // Every type generates its three permissions.
+    $this->assertCount(6, $result);
     $this->assertArrayHasKey('use canvas override for marketing_campaign', $result);
     $this->assertArrayHasKey('reset canvas layout for marketing_campaign', $result);
     $this->assertArrayHasKey('edit canvas default template for marketing_campaign', $result);
-    $this->assertArrayNotHasKey('use canvas override for page', $result);
+    $this->assertArrayHasKey('use canvas override for page', $result);
 
     // The bundle label is carried into the generated permission titles.
     $this->assertStringContainsString(
