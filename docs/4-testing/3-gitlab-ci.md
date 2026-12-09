@@ -12,18 +12,15 @@
 | test | `varbase-e2e-test-drupal-cms` | Drupal CMS distribution + Canvas, runs `cucumber.drupalcms.js` |
 | .post | `pages` | Builds the MkDocs site for GitLab Pages (default branch only) |
 
-### The Canvas patch
+### Stock Canvas, no patch
 
-Both the PHPUnit build and the browser builds apply the Canvas
-[#3567225](https://www.drupal.org/project/canvas_override) patch that
-canvas_override depends on:
-
-- The DrupalCI `composer` job reads `.gitlab-ci/patches.json` via
-  `_COMPOSER_PATCHES_FILE`, so every PHPUnit and `varbase-e2e-test-drupal-core` job inherits
-  the patched `drupal/canvas`.
-- The `varbase-e2e-test-drupal-cms` job builds a fresh `drupal/cms` project and
-  registers the same patch through `composer config extra.patches` before
-  requiring Canvas.
+CI applies no patch to Canvas. Every job runs stock `drupal/canvas` 1.14.0 with
+the module's compatibility copy of `ComponentTreeLoader`, which is the path a
+site without the optional
+[#3567225](https://www.drupal.org/project/canvas/issues/3567225) patch takes.
+The `varbase-e2e-test-drupal-cms` job requires `drupal/canvas:~1.14.0` on top of
+a fresh `drupal/cms` project. `CanvasOverrideClassOverrideTest` fails when the
+copy no longer matches the installed Canvas.
 
 ### How the browser jobs seed the site
 
@@ -31,7 +28,7 @@ The varbase-e2e jobs build the site and apply the two test recipes with
 `drush recipe`: `tests/fixtures/marketing_campaign_test_base` (the ready type with Canvas
 Override on) and `tests/fixtures/department_test_base` (a plain type with it off).
 `tests/fixtures/exposed_slot_test_base` adds a type whose content template exposes
-a slot; its template and content are created by
+a slot in a `canvas_slot_` field; its template, the field and the content are created by
 `drush php:script tests/fixtures/exposed_slot_test_base/exposed-slot-test-content.php`.
 Everything else — login, user provisioning, creating the seeded campaign node,
 and enabling Canvas Override on the Department type — happens inside the

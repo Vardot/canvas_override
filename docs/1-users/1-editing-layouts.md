@@ -61,24 +61,15 @@ components again the next time it opens.
 
 ### Content templates with an exposed slot
 
-When the content type's ContentTemplate exposes a slot, the page always shows
-the template's own components (the shared layout) and places this content
-item's components in the exposed slot. The Canvas editor then starts empty and
-shows only this content item's components: the shared template components are
-edited on the ContentTemplate, not per content item, and do not appear in the
-per-content editor. Components you add are shown in the exposed slot on the
-page.
+When the content type's ContentTemplate exposes a slot, Canvas handles the
+content item itself: the page shows the template's own components with this
+content item's components in the exposed slot, and the Canvas editor edits
+only those slot components, stored in a `canvas_slot_` field. Canvas Override
+steps aside for such a content type, and a per-content layout stored before
+the slot was exposed is not shown. Remove the exposed slot to show it again.
 
-Content items whose layout was started with an earlier version may hold copies
-of the template components. Those copies are not shown in the editor or on the
-page; the content item's own components are kept and shown in the exposed
-slot.
-
-If the exposed slot is removed from the ContentTemplate later, content items
-that hold only their own slot content keep showing it inside the template: in
-the component that held the slot, or after the template's components when that
-component was removed too. Content items whose layout holds copies of the
-template components show their own full layout, as without an exposed slot.
+Content stored for an exposed slot by Canvas Override 1.0.5 and earlier is
+moved into Canvas's slot field by the database updates (`drush updatedb`).
 
 ## Editing Workflow
 

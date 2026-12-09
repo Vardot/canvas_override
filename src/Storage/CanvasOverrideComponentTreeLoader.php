@@ -9,7 +9,6 @@ use Drupal\canvas\Entity\ComponentTreeEntityInterface;
 use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItem;
 use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItemList;
 use Drupal\canvas\Storage\ComponentTreeLoader;
-use Drupal\canvas_override\Hook\CanvasOverrideHooks;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
@@ -34,12 +33,22 @@ use Drupal\node\NodeInterface;
  */
 class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
 
+  /**
+   * The entity type manager, kept under a name of our own.
+   *
+   * Canvas 1.14 declares $entityTypeManager on the parent class. It is private
+   * there, but a patch that made it protected would turn a redeclaration here
+   * into a fatal error, so this class keeps a name of its own.
+   */
+  private readonly EntityTypeManagerInterface $overrideEntityTypeManager;
+
   public function __construct(
     EntityFieldManagerInterface $entityFieldManager,
     ModuleHandlerInterface $moduleHandler,
-    private readonly EntityTypeManagerInterface $entityTypeManager,
+    EntityTypeManagerInterface $entityTypeManager,
   ) {
-    parent::__construct($entityFieldManager, $moduleHandler);
+    $this->overrideEntityTypeManager = $entityTypeManager;
+    parent::__construct($entityFieldManager, $moduleHandler, $entityTypeManager);
   }
 
   /**
@@ -50,10 +59,8 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
    * immediately shows, and the user can customise, the shared default layout
    * as their starting point.
    *
-   * When the ContentTemplate has an exposed slot, the tree holds only the
-   * per-entity slot content instead.
-   *
-   * @see self::perContentSlotItems()
+   * A ContentTemplate with exposed slots is not copied: Canvas edits such a
+   * content item through its own `canvas_slot_` fields.
    */
   public function load(ComponentTreeEntityInterface|FieldableEntityInterface $entity): ComponentTreeItemList {
     if ($entity instanceof ComponentTreeEntityInterface) {
@@ -75,40 +82,11 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
       return $item;
     }
 
-    // The page renders the template's components around the exposed slot and
-    // ignores stored copies of them, so the editor must not offer them: an
-    // edit to a copy would be saved and never shown. Keep only the per-entity
-    // slot content, which is what the page places in the slot.
-    // @see \Drupal\canvas_override\Hook\CanvasOverrideHooks::buildExposedSlotHybrid()
-    if (self::hasExposedSlot($template)) {
-      if (!$item->isEmpty()) {
-        $stored = $item->getValue();
-        $own = self::perContentSlotItems($stored, self::templateUuids($template, $entity));
-        if ($own !== $stored) {
-          // In memory only: the next save from the editor stores the cleaned
-          // tree, and the page already renders it the same way.
-          $item->setValue($own);
-        }
-      }
+    // A template with exposed slots is edited through Canvas's own
+    // `canvas_slot_` fields, so Canvas does not load this tree for it.
+    // @see \Drupal\canvas\Controller\ApiLayoutController::getPerContentTemplate()
+    if ($template->getExposedSlots() !== []) {
       return $item;
-    }
-
-    // A tree stored while the template exposed a slot holds slot content only.
-    // The page renders it in the slot the template used to expose, so the
-    // editor shows the same merged tree; saving it stores a full layout.
-    // @see \Drupal\canvas_override\Hook\CanvasOverrideHooks::slotFor()
-    if (!$item->isEmpty() && $template->status()) {
-      $former = \Drupal::state()->get(CanvasOverrideHooks::FORMER_EXPOSED_SLOTS_STATE, [])[$template->id()] ?? NULL;
-      $stored = $item->getValue();
-      if (\is_array($former) && self::isSlotContent($stored, self::templateUuids($template, $entity))) {
-        $item->setValue(self::mergeSlotContent(
-          $template->getComponentTree($entity)->getValue(),
-          $stored,
-          $former['component_uuid'] ?? NULL,
-          $former['slot_name'] ?? NULL,
-        ));
-        return $item;
-      }
     }
 
     // Seed from ContentTemplate only when the per-entity field is truly empty.
@@ -144,17 +122,6 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
    */
   protected function loadContentTemplate(NodeInterface $entity): ?ContentTemplate {
     return ContentTemplate::loadForEntity($entity, 'full');
-  }
-
-  /**
-   * Whether a template renders per-entity content in an exposed slot.
-   *
-   * Matches the condition the node page uses for the exposed-slot render.
-   *
-   * @see \Drupal\canvas_override\Hook\CanvasOverrideHooks::entityViewAlter()
-   */
-  public static function hasExposedSlot(ContentTemplate $template): bool {
-    return $template->status() && $template->getExposedSlots() !== [];
   }
 
   /**
@@ -408,8 +375,9 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
    *
    * Drops stored copies of template components (same UUID as a template
    * component), and moves their per-entity children to the root, which is
-   * where the exposed-slot render and the editor both expect slot content.
-   * Deeper descendants keep their parent, which is per-entity too.
+   * where a `canvas_slot_` field holds slot content. Deeper descendants keep
+   * their parent, which is per-entity too. Used to move content stored by
+   * earlier versions for an exposed slot into Canvas's slot field.
    *
    * @param array<int, array<string, mixed>> $items
    *   The stored component tree items, as ComponentTreeItemList::getValue()
@@ -419,6 +387,8 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
    *
    * @return array<int, array<string, mixed>>
    *   The per-entity items, in their stored order.
+   *
+   * @see canvas_override_post_update_move_exposed_slot_content()
    */
   public static function perContentSlotItems(array $items, array $template_uuids): array {
     $template = \array_fill_keys($template_uuids, TRUE);
@@ -439,75 +409,12 @@ class CanvasOverrideComponentTreeLoader extends ComponentTreeLoader {
   }
 
   /**
-   * Whether a stored tree is slot content rather than a copied layout.
-   *
-   * A layout copied from the template always holds template components. A
-   * tree holding none of them was stored while the template exposed a slot.
-   *
-   * @param array<int, array<string, mixed>> $stored
-   *   The stored component tree items.
-   * @param string[] $template_uuids
-   *   The component instance UUIDs of the template.
-   *
-   * @return bool
-   *   TRUE when the tree is not empty and holds no template component.
-   */
-  public static function isSlotContent(array $stored, array $template_uuids): bool {
-    if ($stored === []) {
-      return FALSE;
-    }
-    return \array_intersect(\array_column($stored, 'uuid'), $template_uuids) === [];
-  }
-
-  /**
-   * Places a stored per-entity tree in a slot of the template's tree.
-   *
-   * Stored copies of template components are left out (see
-   * ::perContentSlotItems()). The per-entity root items go into the given slot
-   * of the given template component, or after the template's own components
-   * when that component is not in the template (any more).
-   *
-   * @param array<int, array<string, mixed>> $template_items
-   *   The template's component tree items.
-   * @param array<int, array<string, mixed>> $stored
-   *   The stored per-entity component tree items.
-   * @param string|null $parent_uuid
-   *   The UUID of the template component holding the slot.
-   * @param string|null $slot
-   *   The slot name.
-   *
-   * @return array<int, array<string, mixed>>
-   *   The merged component tree items.
-   */
-  public static function mergeSlotContent(array $template_items, array $stored, ?string $parent_uuid, ?string $slot): array {
-    $existing_uuids = \array_column($template_items, 'uuid');
-    if (!\in_array($parent_uuid, $existing_uuids, TRUE)) {
-      $parent_uuid = NULL;
-      $slot = NULL;
-    }
-
-    $merged = $template_items;
-    foreach (self::perContentSlotItems($stored, $existing_uuids) as $value) {
-      if (\in_array($value['uuid'], $existing_uuids, TRUE)) {
-        continue;
-      }
-      if (($value['parent_uuid'] ?? NULL) === NULL || ($value['parent_uuid'] ?? '') === '') {
-        $value['parent_uuid'] = $parent_uuid;
-        $value['slot'] = $slot;
-      }
-      $merged[] = $value;
-      $existing_uuids[] = $value['uuid'];
-    }
-    return $merged;
-  }
-
-  /**
    * {@inheritdoc}
    */
   public function getCanvasFieldName(FieldableEntityInterface $entity): string {
     // For nodes with canvas_override enabled, bypass the upstream restriction.
     if ($entity instanceof NodeInterface) {
-      $node_type = $this->entityTypeManager->getStorage('node_type')->load($entity->bundle());
+      $node_type = $this->overrideEntityTypeManager->getStorage('node_type')->load($entity->bundle());
       if ($node_type && $node_type->getThirdPartySetting('canvas_override', 'enabled', FALSE)) {
         // The page renders field_canvas_layout, so the editor must edit it,
         // even when the bundle has another component tree field.

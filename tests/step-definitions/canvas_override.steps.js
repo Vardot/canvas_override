@@ -778,20 +778,42 @@ When(
       await item.scrollIntoViewIfNeeded();
       const from = await item.boundingBox();
       const frame = this.page.frameLocator('iframe[title="Preview"]');
-      const zone = frame
+      // An empty region shows its drop zone inside the preview; an empty
+      // exposed slot shows it in the editor overlay, outside the iframe.
+      const regionZone = frame
         .locator('.canvas--region-empty-placeholder, [class*=emptyDropZone]')
         .first();
-      await zone.waitFor({ state: 'attached', timeout: 30000 });
+      const slotZone = this.page.locator('[class*=emptySlotDropZone]').first();
+      await expect
+        .poll(
+          async () => (await regionZone.count()) + (await slotZone.count()),
+          { timeout: 30000 },
+        )
+        .toBeGreaterThan(0);
+      const zone = (await slotZone.count()) ? slotZone : regionZone;
       const frameBox = await this.page
         .locator('iframe[title="Preview"]')
         .boundingBox();
+      await zone.scrollIntoViewIfNeeded();
       const zoneBox = await zone.boundingBox();
-      const to = zoneBox
-        ? {
-            x: zoneBox.x + zoneBox.width / 2,
-            y: zoneBox.y + Math.min(zoneBox.height / 2, 120),
-          }
-        : { x: frameBox.x + frameBox.width / 2, y: frameBox.y + 400 };
+      // Aim at the part of the drop zone inside the visible preview: a slot
+      // drop zone can be wider than the preview frame, and its centre then
+      // lands on the panel beside it.
+      const left = zoneBox ? Math.max(zoneBox.x, frameBox.x) : 0;
+      const right = zoneBox
+        ? Math.min(zoneBox.x + zoneBox.width, frameBox.x + frameBox.width)
+        : 0;
+      const top = zoneBox ? Math.max(zoneBox.y, frameBox.y) : 0;
+      const bottom = zoneBox
+        ? Math.min(zoneBox.y + zoneBox.height, frameBox.y + frameBox.height)
+        : 0;
+      const to =
+        zoneBox && right > left && bottom > top
+          ? {
+              x: left + Math.min((right - left) / 2, 120),
+              y: top + Math.min((bottom - top) / 2, 120),
+            }
+          : { x: frameBox.x + frameBox.width / 2, y: frameBox.y + 400 };
       const sx = from.x + from.width / 2;
       const sy = from.y + from.height / 2;
       await this.page.mouse.move(sx, sy);

@@ -4,9 +4,8 @@
 
 1. A running Drupal site (DDEV, Lando, or any local web server) — Drupal core
    (Standard) or Drupal CMS — with:
-   - `canvas` and `canvas_override` available, and the Canvas
-     [#3567225](https://www.drupal.org/project/canvas_override) patch applied to
-     `drupal/canvas`;
+   - `canvas` and `canvas_override` available, `canvas_override` installed with
+     Composer (stock Canvas works; the #3567225 patch is optional);
    - the two test recipes applied (they enable the modules, create the content
      types and the default Canvas layout):
      ```bash

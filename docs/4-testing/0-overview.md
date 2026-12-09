@@ -37,8 +37,8 @@ scenarios — the varbase-e2e suite asserts that:
 ## Requirements
 
 - Node.js **>= 20** (varbase-e2e 2.0 declares `engines.node ">=20"`).
-- A running Drupal site with `canvas` and `canvas_override` enabled, the Canvas
-  [#3567225](https://www.drupal.org/project/canvas_override) patch applied, and
+- A running Drupal site with `canvas` and `canvas_override` enabled (stock
+  Canvas works; the #3567225 patch is optional), and
   a custom "Marketing campaign" content type with Canvas Override turned on
   plus a seeded campaign node reachable at `/canvas-override-test`.
 

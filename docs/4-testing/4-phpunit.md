@@ -18,7 +18,7 @@ type.
 ## Running
 
 ```bash
-# From a Drupal core checkout with canvas_override + canvas (patched) in place
+# From a Drupal core checkout with canvas_override + canvas in place (stock or patched)
 php core/scripts/run-tests.sh --group canvas_override
 
 # Or with PHPUnit directly

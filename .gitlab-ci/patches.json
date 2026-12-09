@@ -1,7 +1,0 @@
-{
-    "patches": {
-        "drupal/canvas": {
-            "Issue #3567225: Un-final ComponentTreeLoader so Canvas Override can extend it (PHP-only subset of the per-entity Canvas layout patch; the full patch's front-end hunks do not apply to released drupal/canvas and break CI's all-or-nothing git apply)": "https://git.drupalcode.org/issue/canvas_override-3594223/-/raw/3594223-add-automated-functional/.gitlab-ci/canvas--3567225--php-only.patch"
-        }
-    }
-}

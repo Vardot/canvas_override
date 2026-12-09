@@ -4,8 +4,9 @@
 # Three layers run on every pipeline:
 #
 #   1. PHPUnit (DrupalCI matrix)  - kernel / unit,
-#      built by the drupalci `composer` job with the Canvas #3567225 patch
-#      applied via `.gitlab-ci/patches.json`.
+#      built by the drupalci `composer` job on stock Canvas: the module's
+#      compatibility copy of ComponentTreeLoader is what makes it extendable,
+#      the path a site without the optional #3567225 patch takes.
 #   2. Validation linters         - cspell / eslint (Node 20).
 #   3. varbase-e2e BDD browser jobs - Playwright + Cucumber-js acceptance
 #      tests, one per Drupal flavour:
@@ -45,21 +46,11 @@ variables:
   _TARGET_PHP: "8.5"
   SKIP_ESLINT: 1
   _PHPUNIT_EXTRA: --group canvas_override
-  # Apply the Canvas issue #3567225 patch via the DrupalCI template mechanism.
-  # The template's expand_composer_json.php merges this into the test project's
-  # composer.json so cweagans/composer-patches applies it during composer
-  # install. Required by canvas_override's per-entity Canvas layout support.
-  _COMPOSER_PATCHES_FILE: ".gitlab-ci/patches.json"
   COMPOSER_FLAGS: "--no-strict-lock"
   COMPOSER_MEMORY_LIMIT: "-1"
   # No yarn.lock immutability in CI - Yarn 4 defaults to immutable installs
   # and would refuse to refresh the lockfile inside the job.
   YARN_ENABLE_IMMUTABLE_INSTALLS: "false"
-  # PHP-only subset of the Canvas #3567225 patch (un-finals ComponentTreeLoader
-  # so canvas_override can extend it). The full upstream patch's front-end hunks
-  # do not apply to released drupal/canvas and break CI's all-or-nothing
-  # git apply, so a committed PHP-only patch is used here and in patches.json.
-  _CANVAS_PATCH_URL: "https://git.drupalcode.org/issue/canvas_override-3594223/-/raw/3594223-add-automated-functional/.gitlab-ci/canvas--3567225--php-only.patch"
 
 ################
 # PHPUnit (DrupalCI matrix)
@@ -228,8 +219,8 @@ varbase-e2e-test-drupal-core:
 ################
 # Builds a fresh drupal/cms project (does not collide with the drupalci
 # `composer` artefact, which pins cweagans/composer-patches ~1 and conflicts
-# with drupal/cms >=2.1). Requires drupal/canvas (patched with #3567225) and
-# the local canvas_override path repo, enables both, turns Canvas Override on
+# with drupal/cms >=2.1). Requires stock drupal/canvas 1.14.0 (no patch: the
+# module's compatibility copy is tested) and the local canvas_override path repo, enables both, turns Canvas Override on
 # for the Page type and seeds one page node at /canvas-override-test.
 varbase-e2e-test-drupal-cms:
   extends: .testing-job-base
@@ -262,17 +253,10 @@ varbase-e2e-test-drupal-cms:
     # = Allow dev stability for the local path-repo module =
     - composer config minimum-stability dev
     - composer config prefer-stable true
-    # = Patch drupal/canvas with #3567225 (cweagans/composer-patches v2) =
-    - composer config --no-plugins allow-plugins.cweagans/composer-patches true
-    - composer config extra.enable-patching true
-    - 'composer config --json --merge extra.patches.drupal/canvas "{\"feat: #3567225 Support per-entity Canvas layouts\": \"$_CANVAS_PATCH_URL\"}"'
     # = Require Canvas + the local canvas_override path repo =
-    # drupal/cms already ships drupal/canvas, so `require` is a no-op and would
-    # not trigger patching. Require the cweagans plugin, then reinstall canvas
-    # so the #3567225 PHP patch is applied to the already-installed package.
-    - composer require cweagans/composer-patches:^2 --no-interaction --no-progress
-    - composer require 'drupal/canvas:~1' --no-interaction --no-progress
-    - composer reinstall drupal/canvas --no-interaction
+    # drupal/cms already ships drupal/canvas; move it to the 1.14.0 release the
+    # compatibility copy is synced with.
+    - composer require 'drupal/canvas:~1.14.0' --update-with-all-dependencies --no-interaction --no-progress
     # Pin the path-repo version: in CI the checkout is a detached HEAD, so the
     # path repo would otherwise derive version dev-<sha> and the 1.0.x-dev
     # constraint would not match.

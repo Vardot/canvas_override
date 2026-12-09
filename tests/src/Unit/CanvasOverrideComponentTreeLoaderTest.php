@@ -6,6 +6,7 @@ namespace Drupal\Tests\canvas_override\Unit;
 
 use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItemList;
+use Drupal\canvas\Storage\ComponentTreeLoader;
 use Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader;
 use Drupal\Core\Entity\EntityFieldManagerInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
@@ -32,6 +33,14 @@ class CanvasOverrideComponentTreeLoaderTest extends UnitTestCase {
   protected function setUp(): void {
     parent::setUp();
     require_once dirname(__DIR__, 3) . '/canvas_override.module';
+    // Sites install the module with Composer, which runs this file before any
+    // class is loaded. A test run does not, so register the compatibility
+    // loader here: on stock Canvas it loads the module's un-finalised copy of
+    // ComponentTreeLoader, which this test's subclass extends.
+    require_once dirname(__DIR__, 3) . '/canvas_override.class_override.php';
+    if ((new \ReflectionClass(ComponentTreeLoader::class))->isFinal()) {
+      $this->markTestSkipped('Canvas\'s ComponentTreeLoader is final here: it was loaded before the compatibility loader was registered, or the copy does not match this Canvas release (see CanvasOverrideClassOverrideTest).');
+    }
   }
 
   /**
@@ -351,53 +360,6 @@ class CanvasOverrideComponentTreeLoaderTest extends UnitTestCase {
 
     $this->assertSame($item_list, $loader->load($node));
     $this->assertTrue($item_list->isEmpty());
-  }
-
-  /**
-   * Slot content holds no template component; a copied layout does.
-   *
-   * @covers ::isSlotContent
-   */
-  public function testIsSlotContent(): void {
-    $template_uuids = ['t-branding', 't-slot'];
-    $this->assertTrue(CanvasOverrideComponentTreeLoader::isSlotContent([
-      self::item('own-root'),
-      self::item('own-nested', 'own-root', 'content'),
-    ], $template_uuids));
-    $this->assertFalse(CanvasOverrideComponentTreeLoader::isSlotContent([
-      self::item('t-branding'),
-      self::item('own-root'),
-    ], $template_uuids));
-    $this->assertFalse(CanvasOverrideComponentTreeLoader::isSlotContent([], $template_uuids));
-  }
-
-  /**
-   * Slot content goes into the slot, or after the template without it.
-   *
-   * @covers ::mergeSlotContent
-   */
-  public function testMergeSlotContent(): void {
-    $template = [self::item('t-branding'), self::item('t-slot')];
-    $stored = [
-      self::item('t-branding', content: 'stale copy'),
-      self::item('own-root', content: 'own'),
-      self::item('own-nested', 'own-root', 'content', 'nested'),
-    ];
-
-    $this->assertSame([
-      self::item('t-branding'),
-      self::item('t-slot'),
-      self::item('own-root', 't-slot', 'content', 'own'),
-      self::item('own-nested', 'own-root', 'content', 'nested'),
-    ], CanvasOverrideComponentTreeLoader::mergeSlotContent($template, $stored, 't-slot', 'content'));
-
-    // The component that held the slot was removed with the slot: the content
-    // goes after the template's own components instead of being lost.
-    $this->assertSame([
-      self::item('t-branding'),
-      self::item('own-root', content: 'own'),
-      self::item('own-nested', 'own-root', 'content', 'nested'),
-    ], CanvasOverrideComponentTreeLoader::mergeSlotContent([self::item('t-branding')], $stored, 't-slot', 'content'));
   }
 
 }

@@ -8,8 +8,8 @@ Canvas Override provides Layout Builder-style per-content layout overrides using
 
 ## Requirements
 
-- Drupal ~11.3.0
-- [drupal/canvas](https://www.drupal.org/project/canvas) ^1
+- Drupal ^11.4.8 (the minimum Canvas 1.14 requires) or ^12
+- [drupal/canvas](https://www.drupal.org/project/canvas) ~1.14
 
 ## Installation
 
@@ -21,10 +21,9 @@ drush en canvas_override
 ### Canvas without the #3567225 patch
 
 Canvas ships `Drupal\canvas\Storage\ComponentTreeLoader` as a `final` class, and
-several Canvas services type-hint that concrete class, so per-content layouts
-normally require the
-[#3567225](https://www.drupal.org/project/canvas_override/issues/3567225) patch
-that un-finalises it.
+several Canvas services type-hint that concrete class. The
+[#3567225](https://www.drupal.org/project/canvas/issues/3567225) patch that
+un-finalises it is **optional**: stock Canvas works, and that is what CI tests.
 
 When that patch is **not** applied, Canvas Override ships its own copy of that
 class (`canvas-compat/ComponentTreeLoader.php` — Canvas's file with `final`
@@ -46,6 +45,12 @@ Consequences worth knowing:
   registered through this package's `autoload.files` entry. Dropping the module
   into `web/modules/contrib/` by hand skips it, and the module then behaves as it
   does on any unpatched Canvas (per-content editing stays off).
+- The copy is used only when Canvas's class is the one it was taken from: the
+  same code apart from the two changes (comments and formatting are ignored).
+  On any other Canvas release the replacement stands aside, Canvas's own class
+  is used and per-content editing stays off, instead of a stale copy breaking
+  Canvas. The copy is synced with Canvas 1.14.0, and `composer.json` requires
+  `drupal/canvas` `~1.14`.
 - If Canvas's class is already in memory before Composer's autoloader runs — for
   example under `opcache.preload` — the replacement stands aside and per-content
   editing stays off. It does not fail hard.
@@ -58,6 +63,28 @@ configuration for any Drupal site.
 
 The durable fix remains upstream: land #3567225, ideally alongside a
 `ComponentTreeLoaderInterface`.
+
+### Moving a site to Canvas 1.14
+
+Canvas Override 1.0.5 and earlier break on Canvas 1.14: their copy of
+`ComponentTreeLoader` predates it. Update both packages in one Composer run,
+then run the database updates:
+
+```bash
+composer require drupal/canvas:~1.14 drupal/canvas_override:<this release> -W
+drush updatedb
+drush cache:rebuild
+```
+
+No patch is needed. A site that applies the optional Canvas #3567225 PHP patch
+must drop it or replace it with one rerolled for Canvas 1.14 in the same run:
+the earlier patch does not apply to 1.14.
+
+On Canvas 1.14, exposed slots belong to Canvas: each is a `canvas_slot_`
+component tree field that Canvas edits and renders itself, and Canvas Override
+steps aside for a content template that exposes one. `drush updatedb` moves a
+slot stored by earlier versions into such a field, with each content item's
+slot content. Canvas Override keeps the full per-content layout.
 
 ## Configuration
 

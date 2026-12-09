@@ -40,12 +40,12 @@ allows nodes to be treated as valid canvas entities.
   This avoids returning a dangling `ComponentTreeItemList` that causes 500
   errors with `content_moderation`. The copy is a starting point only: a save
   from the Canvas API that leaves it unchanged stores an empty field instead
-  (`isTemplateCopy()` in `nodePresave()`). When the ContentTemplate has an exposed
-  slot, nothing is copied: the page always renders the template's own
-  components, so the field holds only the node's slot content. Copies of
-  template components stored by earlier versions are left out of the tree
-  (`perContentSlotItems()`), and their per-content children move to the root,
-  which the page renders in the exposed slot.
+  (`isTemplateCopy()` in `nodePresave()`). A ContentTemplate with exposed
+  slots is not copied: Canvas 1.14 stores, edits and renders exposed slots in
+  its own `canvas_slot_` fields, and the node page then renders the template,
+  not `field_canvas_layout`. The `move_exposed_slot_content` post update moves
+  slot content stored by earlier versions into those fields
+  (`perContentSlotItems()`).
 
 ### View Builder
 
@@ -99,7 +99,8 @@ Editor clicks Canvas tab
   → CanvasRedirectController redirects to Canvas editor
   → Canvas editor requests component tree via API
   → CanvasOverrideComponentTreeLoader::load()
-    → Template with an exposed slot: only the node's own slot content
+    (not reached for a template with exposed slots: Canvas edits its
+    canvas_slot_ fields instead)
     → Otherwise, if field empty: seeds from ContentTemplate, with component
       UUIDs of the node's own (seedTree())
     → Returns component tree for editing

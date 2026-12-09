@@ -8,7 +8,6 @@ use Drupal\canvas\Entity\ContentTemplate;
 use Drupal\canvas\Plugin\Field\FieldType\ComponentTreeItem;
 use Drupal\canvas\Plugin\Validation\Constraint\ValidComponentTreeItemConstraintValidator;
 use Drupal\canvas_override\CanvasOverrideServiceProvider;
-use Drupal\canvas_override\CanvasOverrideUninstallValidator;
 use Drupal\canvas_override\Plugin\Validation\Constraint\CanvasOverrideNotNullConstraint;
 use Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader;
 use Drupal\Component\Utility\Crypt;
@@ -48,11 +47,6 @@ use Symfony\Component\Routing\Exception\RouteNotFoundException;
 class CanvasOverrideHooks {
 
   use StringTranslationTrait;
-
-  /**
-   * State key: the slot each content template exposed before it was removed.
-   */
-  public const FORMER_EXPOSED_SLOTS_STATE = 'canvas_override.former_exposed_slots';
 
   /**
    * Whether nodeFieldValuesInit() is restoring values right now.
@@ -106,10 +100,9 @@ class CanvasOverrideHooks {
   /**
    * Implements hook_entity_view_alter().
    *
-   * Normally a non-empty field_canvas_layout replaces the content template.
-   * If the template has exposed slots, keep the template and merge the
-   * per-node tree into those slots (shared mapped chrome + per-node body).
-   * No exposed slots → same full override as before.
+   * A non-empty field_canvas_layout replaces the content template, unless the
+   * template exposes slots: Canvas then renders the template with each
+   * content item's own `canvas_slot_` fields.
    */
   #[Hook('entity_view_alter')]
   public function entityViewAlter(array &$build, EntityInterface $entity, EntityViewDisplayInterface $display): void {
@@ -158,44 +151,21 @@ class CanvasOverrideHooks {
       return;
     }
 
+    // Per-content layouts are off on this Canvas release (the loader swap was
+    // skipped), or the content template exposes slots, which Canvas stores,
+    // edits and renders through its own `canvas_slot_` fields: render the
+    // content template, as the editor shows it. The build depends on the
+    // template either way, so exposing a slot later updates the page.
     $template = ContentTemplate::loadForEntity($entity, 'full');
-    $slot_info = $template instanceof ContentTemplate ? $this->slotFor($template, $entity) : NULL;
-    if ($template instanceof ContentTemplate && $slot_info !== NULL) {
-      try {
-        $hybrid = $this->buildExposedSlotHybrid($template, $entity, $slot_info);
-      }
-      catch (\Throwable $e) {
-        \Drupal::logger('canvas_override')->error('Exposed-slot hybrid render failed for node @nid: @message', [
-          '@nid' => (string) $entity->id(),
-          '@message' => $e->getMessage(),
-        ]);
-        // Fall back to full per-node override.
-        $hybrid = NULL;
-      }
-      if ($hybrid !== NULL) {
-        foreach (Element::children($build) as $key) {
-          unset($build[$key]);
-        }
-        unset($build['#theme']);
-        foreach ($hybrid as $key => $value) {
-          if ($key === '#cache') {
-            continue;
-          }
-          $build[$key] = $value;
-        }
-        $build['#cache']['tags'] = array_unique(array_merge(
-          $build['#cache']['tags'] ?? [],
-          $hybrid['#cache']['tags'] ?? [],
-          $template->getCacheTags(),
-          $entity->getCacheTags(),
-        ));
-        $build['#cache']['contexts'] = array_unique(array_merge(
-          $build['#cache']['contexts'] ?? [],
-          $hybrid['#cache']['contexts'] ?? [],
-          ['route.name.is_canvas_editor_ui'],
-        ));
-        return;
-      }
+    if ($template instanceof ContentTemplate) {
+      CacheableMetadata::createFromRenderArray($build)
+        ->addCacheableDependency($template)
+        ->applyTo($build);
+    }
+    if (!self::perContentLayoutsActive()
+      || ($template instanceof ContentTemplate && $template->status() && $template->getExposedSlots() !== [])) {
+      unset($build[CANVAS_OVERRIDE_FIELD_NAME]);
+      return;
     }
 
     foreach (Element::children($build) as $key) {
@@ -211,127 +181,18 @@ class CanvasOverrideHooks {
   }
 
   /**
-   * Merge field_canvas_layout into a slot of the template and render.
+   * Whether per-content layouts are available on this Canvas release.
    *
-   * The template's own components always come from the template. The stored
-   * tree contributes only its per-content slot content: stored copies of
-   * template components are left out, the same way the editor leaves them
-   * out, so the editor and the page show the same thing.
+   * FALSE when the loader swap was skipped: Canvas's ComponentTreeLoader is
+   * final and the module's copy does not match it. The module's loader
+   * subclass must not be loaded then, so callers return before using it.
    *
-   * @param \Drupal\canvas\Entity\ContentTemplate $template
-   *   The node's full content template.
-   * @param \Drupal\node\NodeInterface $entity
-   *   The node.
-   * @param array $slot_info
-   *   The slot: 'component_uuid' and 'slot_name', as in exposed_slots.
-   *
-   * @return array
-   *   The render array.
-   *
-   * @see \Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader::mergeSlotContent()
+   * @see \Drupal\canvas_override\CanvasOverrideServiceProvider::swapComponentTreeLoader()
    */
-  private function buildExposedSlotHybrid(ContentTemplate $template, NodeInterface $entity, array $slot_info): array {
-    $tree = $template->getComponentTree($entity);
-    // Override saves its own tree (roots have no parent). Remap those onto
-    // the slot for this render only; leave the stored field alone.
-    $tree->setValue(CanvasOverrideComponentTreeLoader::mergeSlotContent(
-      $tree->getValue(),
-      // Drop seeded copies of template components first: they carry UUIDs of
-      // their own, which templateUuids() knows and the template tree does not.
-      CanvasOverrideComponentTreeLoader::perContentSlotItems(
-        $entity->get(CANVAS_OVERRIDE_FIELD_NAME)->getValue(),
-        CanvasOverrideComponentTreeLoader::templateUuids($template, $entity),
-      ),
-      $slot_info['component_uuid'] ?? NULL,
-      $slot_info['slot_name'] ?? NULL,
-    ));
-    return $tree->toRenderable($template, FALSE);
-  }
-
-  /**
-   * Returns the slot a node's per-content tree renders in, if any.
-   *
-   * That is the template's exposed slot. When the template no longer exposes
-   * one, a tree stored while it did holds slot content only, so it goes back
-   * into the slot the template used to expose: rendering it alone would drop
-   * the whole template from the page.
-   *
-   * @param \Drupal\canvas\Entity\ContentTemplate $template
-   *   The node's full content template.
-   * @param \Drupal\node\NodeInterface $entity
-   *   The node, with a non-empty per-content tree.
-   *
-   * @return array{component_uuid: string, slot_name: string}|null
-   *   The slot, or NULL for a full per-content render.
-   *
-   * @see self::contentTemplateUpdate()
-   */
-  private function slotFor(ContentTemplate $template, NodeInterface $entity): ?array {
-    if (CanvasOverrideComponentTreeLoader::hasExposedSlot($template)) {
-      $exposed = $template->getExposedSlots();
-      // Upstream currently only allows one exposed slot.
-      return reset($exposed) ?: NULL;
-    }
-    if (!$template->status()) {
-      return NULL;
-    }
-    $former = \Drupal::state()->get(self::FORMER_EXPOSED_SLOTS_STATE, [])[$template->id()] ?? NULL;
-    if ($former === NULL || !CanvasOverrideComponentTreeLoader::isSlotContent(
-      $entity->get(CANVAS_OVERRIDE_FIELD_NAME)->getValue(),
-      CanvasOverrideComponentTreeLoader::templateUuids($template, $entity),
-    )) {
-      return NULL;
-    }
-    return $former;
-  }
-
-  /**
-   * Implements hook_ENTITY_TYPE_update() for content_template.
-   *
-   * Remembers the slot a content template exposed when it stops exposing it,
-   * so content stored for that slot keeps rendering inside the template.
-   * Exposing a slot again forgets it.
-   *
-   * @see self::slotFor()
-   */
-  #[Hook('content_template_update')]
-  public function contentTemplateUpdate(EntityInterface $template): void {
-    if (!$template instanceof ContentTemplate || $template->getTargetEntityTypeId() !== 'node') {
-      return;
-    }
-
-    $state = \Drupal::state();
-    $former = $state->get(self::FORMER_EXPOSED_SLOTS_STATE, []);
-    $id = (string) $template->id();
-    if ($template->getExposedSlots() !== []) {
-      unset($former[$id]);
-    }
-    else {
-      $original = $template->getOriginal();
-      $was_exposed = $original instanceof ContentTemplate ? $original->getExposedSlots() : [];
-      if ($was_exposed === []) {
-        return;
-      }
-      $slot = reset($was_exposed);
-      $former[$id] = [
-        'component_uuid' => (string) $slot['component_uuid'],
-        'slot_name' => (string) $slot['slot_name'],
-      ];
-    }
-    $state->set(self::FORMER_EXPOSED_SLOTS_STATE, $former);
-  }
-
-  /**
-   * Implements hook_ENTITY_TYPE_delete() for content_template.
-   */
-  #[Hook('content_template_delete')]
-  public function contentTemplateDelete(EntityInterface $template): void {
-    $state = \Drupal::state();
-    $former = $state->get(self::FORMER_EXPOSED_SLOTS_STATE, []);
-    if (isset($former[$template->id()])) {
-      unset($former[$template->id()]);
-      $state->set(self::FORMER_EXPOSED_SLOTS_STATE, $former);
-    }
+  private static function perContentLayoutsActive(): bool {
+    $container = \Drupal::getContainer();
+    return $container->hasParameter(CanvasOverrideServiceProvider::SWAPPED_PARAMETER)
+      && $container->getParameter(CanvasOverrideServiceProvider::SWAPPED_PARAMETER) === TRUE;
   }
 
   /**
@@ -393,34 +254,7 @@ class CanvasOverrideHooks {
       '#value' => $is_enabled,
     ];
 
-    $form['#validate'][] = [static::class, 'nodeTypeFormValidate'];
     $form['actions']['submit']['#submit'][] = [static::class, 'nodeTypeFormSubmit'];
-  }
-
-  /**
-   * Validation handler: keeps Canvas Override on while a slot is exposed.
-   *
-   * Canvas renders a content template with an exposed slot on content only
-   * through Canvas Override. Turning it off would give a 500 on every content
-   * item of the type, so refuse until the exposed slot is removed.
-   *
-   * @see \Drupal\canvas_override\CanvasOverrideUninstallValidator
-   */
-  public static function nodeTypeFormValidate(array &$form, FormStateInterface $form_state): void {
-    if (!$form_state->getValue('canvas_override_was_enabled') || $form_state->getValue('canvas_override_enabled')) {
-      return;
-    }
-
-    /** @var \Drupal\Core\Entity\EntityFormInterface $form_object */
-    $form_object = $form_state->getFormObject();
-    $ids = CanvasOverrideUninstallValidator::exposedSlotTemplateIds(\Drupal::configFactory(), (string) $form_object->getEntity()->id());
-    if ($ids === []) {
-      return;
-    }
-
-    $form_state->setErrorByName('canvas_override_enabled', \t('Canvas Override cannot be turned off while these content templates expose a slot: @templates. Canvas renders an exposed slot on content only with Canvas Override, so every content item of this type would fail to display. Remove the exposed slot first.', [
-      '@templates' => \implode(', ', $ids),
-    ]));
   }
 
   /**
@@ -851,7 +685,7 @@ class CanvasOverrideHooks {
    * @see \Drupal\canvas_override\Storage\CanvasOverrideComponentTreeLoader::load()
    */
   private function dropUnchangedTemplateCopy(NodeInterface $node): void {
-    if (!$node->hasField(CANVAS_OVERRIDE_FIELD_NAME)) {
+    if (!$node->hasField(CANVAS_OVERRIDE_FIELD_NAME) || !self::perContentLayoutsActive()) {
       return;
     }
 
@@ -862,11 +696,11 @@ class CanvasOverrideHooks {
         continue;
       }
       // A disabled template does not render, so the stored tree is what the
-      // page shows; an exposed-slot template never seeds a copy.
+      // page shows; a template with exposed slots never seeds a copy.
       $template = ContentTemplate::loadForEntity($translation, 'full');
       if (!$template instanceof ContentTemplate
         || !$template->status()
-        || CanvasOverrideComponentTreeLoader::hasExposedSlot($template)) {
+        || $template->getExposedSlots() !== []) {
         continue;
       }
       $template_items = $template->getComponentTree($translation)->getValue();

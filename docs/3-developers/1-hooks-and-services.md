@@ -40,18 +40,9 @@ Canvas Override's key services, third-party settings, and how to extend them.
 - **Registered via**: `CanvasOverrideServiceProvider::alter()`
 - **Purpose**: Allows nodes to be treated as valid canvas entities. When a
   node's canvas field is empty (first editor open), copies the
-  ContentTemplate default into the node's own field. When the ContentTemplate
-  has an exposed slot, copies nothing: the node's field holds only its own
-  slot content, and stored copies of template components are left out.
-
-### CanvasOverrideUninstallValidator
-
-- **Tag**: `module_install.uninstall_validator`
-- **Purpose**: Refuses to uninstall Canvas Override while a content template
-  for content exposes a slot, since Canvas renders an exposed slot on content
-  only through this module's component tree loader. The content type form
-  applies the same rule to turning Canvas Override off for one content type
-  (`CanvasOverrideHooks::nodeTypeFormValidate()`).
+  ContentTemplate default into the node's own field. A ContentTemplate with
+  exposed slots is not copied: Canvas edits such a node through its own
+  `canvas_slot_` fields and does not load this tree.
 
 ### CanvasOverrideNodeViewBuilder
 

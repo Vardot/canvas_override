@@ -3,6 +3,9 @@ includes:
 
 parameters:
   level: 2
+  # Composer "files" autoload: declares the functions the class override uses.
+  scanFiles:
+    - canvas_override.class_override.php
   ignoreErrors:
     - identifier: globalDrupalDependencyInjection.useDependencyInjection
     # getEntity() is available at runtime on typed data parents but not declared on the interface.
