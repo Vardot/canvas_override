@@ -35,9 +35,21 @@ automatically:
 
 No manual field creation or display configuration is needed.
 
-The layout renders in the **full** view mode only. Teasers, search results and
-other view modes never show it, even when they fall back to the `default`
-display.
+The layout renders in the **full** view mode, and in **search_index** so that
+search indexes hold its text: core Search, or a Search API "Rendered HTML
+output" field set to that view mode (re-index after enabling). Teasers, search
+results and other view modes never show it, even when they fall back to the
+`default` display.
+
+To change the list, set the `canvas_override.layout_view_modes` container
+parameter in a site `services.yml` file, then rebuild caches:
+
+```yaml
+parameters:
+  canvas_override.layout_view_modes:
+    - full
+    - search_index
+```
 
 ### Disabling Canvas Override
 

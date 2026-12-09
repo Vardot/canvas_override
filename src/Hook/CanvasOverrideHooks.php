@@ -113,17 +113,20 @@ class CanvasOverrideHooks {
     $node_type = $this->entityTypeManager->getStorage('node_type')->load($entity->bundle());
     $enabled = (bool) $node_type?->getThirdPartySetting('canvas_override', 'enabled', FALSE);
 
-    // The per-content layout is a page layout for the full view only. The
-    // field may sit on the content type's displays (older versions added it
-    // to "default", which every view mode without a display falls back to),
-    // so drop it everywhere else, and everywhere once the setting is off. The
-    // build then depends on that setting.
+    // The per-content layout is a page layout: it renders in the full view
+    // and in the view modes that stand for that page, such as search_index
+    // for search indexes (see layoutViewModes()). The field may sit on the
+    // content type's displays (older versions added it to "default", which
+    // every view mode without a display falls back to), so drop it everywhere
+    // else, and everywhere once the setting is off. The build then depends on
+    // that setting.
     if ($entity->hasField(CANVAS_OVERRIDE_FIELD_NAME) && $node_type instanceof NodeTypeInterface) {
       CacheableMetadata::createFromRenderArray($build)
         ->addCacheableDependency($node_type)
         ->applyTo($build);
     }
-    if (($build['#view_mode'] ?? NULL) !== 'full' || !$enabled) {
+    $view_mode = $build['#view_mode'] ?? NULL;
+    if (!\in_array($view_mode, static::layoutViewModes(), TRUE) || !$enabled) {
       unset($build[CANVAS_OVERRIDE_FIELD_NAME]);
       return;
     }
@@ -139,11 +142,11 @@ class CanvasOverrideHooks {
     $account = \Drupal::currentUser();
     $bundle = $entity->bundle();
     $build['#cache']['contexts'][] = 'user.permissions';
-    if ($account->hasPermission('administer canvas override')
+    if ($view_mode === 'full' && ($account->hasPermission('administer canvas override')
       || $account->hasPermission('use canvas override')
       || $account->hasPermission("use canvas override for $bundle")
       || $account->hasPermission('reset canvas layout')
-      || $account->hasPermission("reset canvas layout for $bundle")) {
+      || $account->hasPermission("reset canvas layout for $bundle"))) {
       $build['#attached']['library'][] = 'core/htmx';
     }
 
@@ -999,6 +1002,26 @@ class CanvasOverrideHooks {
     }
 
     \Drupal::messenger()->addStatus(\t('A Canvas layout field has been added to this content type. Each content item will have its own Canvas layout editable from the <strong>Canvas</strong> tab.'));
+  }
+
+  /**
+   * Returns the view modes that render the per-content layout.
+   *
+   * The full view is the page. search_index renders the same layout so search
+   * indexes (core Search, or a Search API "Rendered HTML output" field on that
+   * view mode) hold the text editors placed in the Canvas editor. Sites change
+   * the list with the canvas_override.layout_view_modes container parameter
+   * in a services.yml file.
+   *
+   * @return string[]
+   *   View mode machine names.
+   */
+  public static function layoutViewModes(): array {
+    $parameter = 'canvas_override.layout_view_modes';
+    if (\Drupal::hasContainer() && \Drupal::getContainer()->hasParameter($parameter)) {
+      return array_values((array) \Drupal::getContainer()->getParameter($parameter));
+    }
+    return ['full', 'search_index'];
   }
 
 }

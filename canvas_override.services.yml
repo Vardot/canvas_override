@@ -1,3 +1,11 @@
+parameters:
+  # View modes that render the per-content Canvas layout. "full" is the page;
+  # "search_index" puts the layout's text into search indexes. Override in a
+  # site services.yml file.
+  canvas_override.layout_view_modes:
+    - full
+    - search_index
+
 services:
   Drupal\canvas_override\CanvasOverridePermissions:
     arguments: ['@entity_type.manager']
