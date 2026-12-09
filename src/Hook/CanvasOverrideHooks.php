@@ -803,7 +803,8 @@ class CanvasOverrideHooks {
    *   'reset canvas layout', 'reset canvas layout for {bundle}',
    *   'use canvas override', or 'use canvas override for {bundle}'.
    * - Edit template tab: requires 'edit canvas default template' or
-   *   'administer canvas override'.
+   *   'administer canvas override'. This only hides the tab: access to it
+   *   comes from Canvas ('administer content templates').
    */
   #[Hook('menu_local_tasks_alter', order: new OrderAfter(modules: ['drupal_cms_helper']))]
   public function menuLocalTasksAlter(array &$data, string $route_name, RefinableCacheableDependencyInterface &$cacheability): void {

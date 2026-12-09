@@ -47,7 +47,7 @@ final class CanvasOverridePermissions {
 
       $permissions["edit canvas default template for $bundle"] = [
         'title' => $this->t('%type_name: Edit Canvas default template', ['%type_name' => $label]),
-        'description' => $this->t('Edit the shared Canvas default template for %type_name content.', ['%type_name' => $label]),
+        'description' => $this->t('Show the Edit template tab on %type_name content to users who may already edit content templates.', ['%type_name' => $label]),
         'restrict access' => TRUE,
       ];
     }

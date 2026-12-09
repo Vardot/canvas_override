@@ -111,7 +111,8 @@ Once enabled for a content type, editors see a **Canvas** tab on each content it
 The shared ContentTemplate default layout is edited through the **Edit
 template** tab that Canvas itself provides on content. Canvas Override limits
 that tab to users with the **Edit Canvas default template** permission (or the
-per-type variant).
+per-type variant). That permission only hides the tab: opening and saving the
+template still needs Canvas's **Administer content templates**.
 
 ### Permissions
 

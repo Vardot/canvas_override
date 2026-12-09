@@ -9,7 +9,7 @@ use canvas override:
 
 edit canvas default template:
   title: 'Edit Canvas default template'
-  description: 'Access the Edit template tab to edit the shared ContentTemplate default layout for Canvas Override-enabled content types.'
+  description: 'Show the Edit template tab on Canvas Override-enabled content. Editing the template still needs the Canvas permission "Administer content templates"; this permission only decides who of those users sees the tab.'
   restrict access: true
 
 reset canvas layout:

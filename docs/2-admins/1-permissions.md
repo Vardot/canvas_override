@@ -67,15 +67,18 @@ content manager who removes expired overrides.
 
 - **Machine name**: `edit canvas default template`
 - **Restricted**: Yes (only assignable by users with "administer permissions")
-- **Purpose**: Access the **Edit template** tab to edit the shared
-  ContentTemplate default layout for Canvas Override-enabled content types.
-- **Grants access to**: The Edit template local task tab on nodes whose content
-  type has Canvas Override enabled.
+- **Purpose**: Show the **Edit template** tab on Canvas Override-enabled
+  content.
+- **Grants access to**: Nothing on its own. Editing a content template is
+  controlled by Canvas's **Administer content templates** permission
+  (restricted), and the tab is only offered to users who have it. This
+  permission decides which of those users see the tab on content.
 
-Without this permission, the Edit template tab is hidden for that user.
-Assign this to **site builders** or **layout administrators** who are
-responsible for managing the shared default layout used by all content items
-that do not have a per-content override.
+Without this permission, the Edit template tab is hidden for that user, even
+with **Administer content templates**. Assign both to **site builders** or
+**layout administrators** who manage the shared default layout. Canvas Override
+does not widen Canvas's own access to templates: a user who could open the tab
+but not save a template would only meet errors in the editor.
 
 ## Permission Hierarchy
 
@@ -87,7 +90,7 @@ administer canvas override
         ├── Reset to default layout tab on all enabled content
         └── Edit template tab on all enabled content
 
-edit canvas default template
+edit canvas default template (with Canvas's administer content templates)
   └── Edit template tab on Canvas Override-enabled content
 
 use canvas override
@@ -142,7 +145,7 @@ drush role:perm:list editor | grep canvas
 | Role | Permissions | Tabs visible |
 |------|-------------|-------------|
 | Administrator | Administer Canvas Override | All three (Canvas Override, Reset, Edit template) |
-| Site Builder | Edit Canvas default template | Edit template only |
+| Site Builder | Edit Canvas default template, plus Canvas's Administer content templates | Edit template only |
 | Content Lead | Use Canvas Override (global) | Canvas Override + Reset |
 | Article Editor | Use Canvas Override for Article | Canvas Override + Reset (on articles only) |
 | Reset Manager | Reset Canvas layout | Reset only |
