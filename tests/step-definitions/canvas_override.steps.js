@@ -1001,7 +1001,13 @@ When(
         box.x + box.width / 2,
         box.y + Math.min(20, box.height / 2),
       );
-      const selects = this.page.locator('[role="tabpanel"] select');
+      // Only the active tab panel (the component's Settings after the click),
+      // and only selects that are shown: the Page data panel stays mounted
+      // while inactive and holds hidden selects (the collapsed menu settings)
+      // that cannot be operated.
+      const selects = this.page.locator(
+        '[role="tabpanel"][data-state="active"] select:visible',
+      );
       try {
         await selects.first().waitFor({ state: 'attached', timeout: 15000 });
       } catch (e) {
