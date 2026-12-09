@@ -416,6 +416,14 @@ class CanvasOverrideHooks {
       return [];
     }
 
+    // The Canvas route also requires update access to the node
+    // (CanvasTabAccessCheck), so do not offer a link that would be denied.
+    $update_access = $entity->access('update', $current_user, TRUE);
+    $cacheability->addCacheableDependency($update_access);
+    if (!$update_access->isAllowed()) {
+      return [];
+    }
+
     return [
       'canvas' => [
         'title' => $this->t('Canvas'),

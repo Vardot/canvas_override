@@ -136,7 +136,7 @@ Canvas Override provides three permission levels:
   data panel. Editors use the standard Drupal edit form for field data and the
   Canvas editor for layout.
 - A **Canvas** operation link appears in content listings for users with the
-  appropriate permission.
+  appropriate permission who can also edit that content item.
 
 For more details, see the [documentation](docs/index.md).
 
